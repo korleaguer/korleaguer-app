@@ -1,0 +1,47 @@
+# lint → 타입 검사 → expo-doctor(SDK·패키지 버전 맞는지) → iOS·안드로이드 JS 묶음 만들기. PR마다 돈다.
+# 앱 파일(.ipa·.aab) 빌드와 스토어 제출은 아직 하지 않는다(EAS Build 계정을 연결하면 따로 붙인다).
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  workflow_call:
+
+# PR에 새 커밋이 오면 그 PR의 이전 실행은 취소한다.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('ci-{0}', github.ref) || format('ci-run-{0}', github.run_id) }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: lint · typecheck · doctor · bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      EXPO_NO_TELEMETRY: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: 의존성 설치
+        run: npm ci
+
+      - name: lint
+        run: npm run lint
+
+      - name: 타입 검사
+        run: npm run typecheck
+
+      - name: expo-doctor
+        run: npm run doctor
+
+      # Xcode·Android SDK 없이 JS 묶음만 만든다. 코드가 실제 기기용으로 묶이는지 확인하는 용도.
+      - name: iOS·안드로이드 묶음
+        run: npm run bundle

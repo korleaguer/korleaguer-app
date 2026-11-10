@@ -17,6 +17,29 @@ npx expo start --android    # 안드로이드 에뮬레이터로 열기(Android 
 npx expo start --tunnel     # 폰이 Mac과 다른 와이파이일 때(회사 등)
 ```
 
+## 내 아이폰에 설치하기 (무료 Apple ID, 케이블)
+
+애플 개발자 등록(연 $99) 없이 내 아이폰에 진짜 앱(파란 K 아이콘)으로 설치하는 방법이다. 무료 계정으로 설치한 앱은 **7일 동안만 열린다**. 7일이 지나면 아래 4번만 다시 하면 된다(화면 내용은 운영 웹이라 다시 설치하지 않아도 늘 최신이다).
+
+처음 한 번(사람이 직접):
+1. 아이폰을 Mac에 케이블로 연결하고, 아이폰에 뜨는 "이 컴퓨터를 신뢰하겠습니까?"에 신뢰.
+2. Xcode → Settings → Accounts → `+` → Apple ID로 로그인(무료 'Personal Team'이 생긴다).
+3. 아이폰 설정 → 개인정보 보호 및 보안 → **개발자 모드** 켜기(재시동된다).
+
+설치(Mac에서):
+
+```bash
+npx expo run:ios --device --configuration Release
+```
+
+4. 위 명령에서 연결된 아이폰을 고른다. 처음이면 서명 팀으로 Personal Team을 고른다. `--configuration Release`라서 앱 안에 코드가 다 들어가, Mac이 꺼져 있어도 앱이 혼자 열린다.
+5. 처음 설치한 뒤 아이폰 설정 → 일반 → VPN 및 기기 관리 → 개발자 앱(Apple ID) → **신뢰**.
+
+- `ios/` 폴더는 이 명령이 만들고 저장소에는 올리지 않는다(`.gitignore`). 설정은 `app.json`에서 바꾼다.
+- 명령이 `package.json`의 `ios`·`android` 스크립트를 `expo run:*`으로 바꿔 놓을 수 있다. 커밋하지 말고 `git checkout package.json`으로 되돌린다.
+- `pod install`이 "UTF-8 encoding"으로 실패하면 `export LANG=en_US.UTF-8`, "certificate verify failed"면 Homebrew OpenSSL 인증서 연결(`/opt/homebrew/etc/openssl@4/cert.pem`)을 확인한다.
+- 아이폰 시뮬레이터에 같은 정식 빌드를 깔려면 `--device "iPhone 18 Pro"`처럼 시뮬레이터 이름을 준다.
+
 ## 검사
 
 ```bash

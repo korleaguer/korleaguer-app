@@ -40,6 +40,10 @@ export default function WebTab({ path }: { path: string }) {
   const webview = useRef<AppWebView>(null);
   const canGoBack = useRef(false);
   const focusedBefore = useRef(false);
+  // 지금 이 탭이 보이는 중인가. 포커스 효과가 바꾸므로, 탭 누름 순간에는 '누르기 전' 상태다.
+  const active = useRef(false);
+  // 처음 보일 때 웹뷰를 만든다. 앱을 켜자마자 세 탭이 한꺼번에 웹을 불러오지 않게.
+  const [started, setStarted] = useState(false);
   // 이 값을 바꾸면 웹뷰를 새로 만든다(안드로이드에서 웹 화면을 그리던 프로세스가 죽었을 때)
   const [generation, setGeneration] = useState(0);
 
@@ -48,23 +52,32 @@ export default function WebTab({ path }: { path: string }) {
       // 다른 탭에 다녀오면 웹에 알린다. 그사이 다른 탭에서 '내 선수'를 바꿨을 수 있어서 웹이 최신으로 다시 그린다.
       if (focusedBefore.current) webview.current?.injectJavaScript(appEventScript({ type: "focus" }));
       focusedBefore.current = true;
+      active.current = true;
+      setStarted(true);
 
       // 안드로이드 뒤로 버튼: 웹에서 뒤로 갈 곳이 있으면 웹에서 뒤로, 없으면 기본 동작(앱 닫기)
-      if (Platform.OS !== "android") return;
-      const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-        if (!canGoBack.current) return false;
-        webview.current?.goBack();
-        return true;
-      });
-      return () => sub.remove();
+      const sub =
+        Platform.OS === "android"
+          ? BackHandler.addEventListener("hardwareBackPress", () => {
+              if (!canGoBack.current) return false;
+              webview.current?.goBack();
+              return true;
+            })
+          : null;
+      return () => {
+        active.current = false;
+        sub?.remove();
+      };
     }, []),
   );
 
   // 보고 있는 탭을 한 번 더 누르면 탭 첫 화면으로(이미 첫 화면이면 맨 위로). 웹이 부드럽게 옮긴다.
+  // navigation.isFocused()는 쓰지 않는다. 네이티브 탭은 누르는 순간 선택이 이미 바뀌어 있어서,
+  // 다른 탭에서 넘어온 첫 누름도 '다시 누름'으로 보일 수 있다.
   useEffect(
     () =>
       navigation.addListener("tabPress" as "focus", () => {
-        if (navigation.isFocused()) webview.current?.injectJavaScript(appEventScript({ type: "tab-root", path }));
+        if (active.current) webview.current?.injectJavaScript(appEventScript({ type: "tab-root", path }));
       }),
     [navigation, path],
   );
@@ -73,8 +86,8 @@ export default function WebTab({ path }: { path: string }) {
     (request: ShouldStartLoadRequest) => {
       const { url } = request;
       if (isOwnSite(url) || INTERNAL_SCHEMES.test(url)) return true;
-      // 웹 안의 작은 틀(iframe)이 불러오는 주소는 막지 않는다(iOS만 구분해서 알려 준다)
-      if (Platform.OS === "ios" && request.isTopFrame === false) return true;
+      // 웹 안의 작은 틀(iframe)이 불러오는 주소는 막지 않는다
+      if (request.isTopFrame === false) return true;
       openOutside(url, colors.accent);
       return false;
     },
@@ -84,53 +97,57 @@ export default function WebTab({ path }: { path: string }) {
   return (
     // 위쪽 상태 막대(시계·배터리) 자리는 웹 머리글과 같은 색으로 칠해 이어 보이게 한다.
     <View style={[styles.fill, { paddingTop: insets.top, backgroundColor: colors.surface }]}>
-      <WebView<object>
-        key={generation}
-        ref={webview}
-        source={{ uri: webUrl(path) }}
-        style={{ backgroundColor: colors.background }}
-        applicationNameForUserAgent={APP_USER_AGENT}
-        injectedJavaScriptBeforeContentLoaded={APP_BOOT_SCRIPT}
-        onShouldStartLoadWithRequest={shouldStartLoad}
-        // 새 창으로 여는 링크(target="_blank", window.open)
-        onOpenWindow={({ nativeEvent }) => {
-          const { targetUrl } = nativeEvent;
-          if (isOwnSite(targetUrl)) {
-            webview.current?.injectJavaScript(`location.assign(${JSON.stringify(targetUrl)}); true;`);
-          } else {
-            openOutside(targetUrl, colors.accent);
-          }
-        }}
-        onNavigationStateChange={(state) => {
-          canGoBack.current = state.canGoBack;
-        }}
-        onLoadEnd={hideSplash}
-        startInLoadingState
-        renderLoading={() => (
-          <View style={[StyleSheet.absoluteFill, styles.center, { backgroundColor: colors.background }]}>
-            <ActivityIndicator color={colors.muted} />
-          </View>
-        )}
-        renderError={() => (
-          <OfflineNotice
-            onRetry={() => {
-              webview.current?.reload();
-            }}
-          />
-        )}
-        // iOS: 당겨서 새로고침, 왼쪽 끝에서 밀어 뒤로 가기, 아래 탭 막대만큼 자동 여백
-        pullToRefreshEnabled
-        allowsBackForwardNavigationGestures
-        contentInsetAdjustmentBehavior="automatic"
-        allowsLinkPreview={false}
-        decelerationRate="normal"
-        // iOS가 메모리 부족으로 웹 화면을 내렸으면 다시 불러온다(그대로 두면 하얀 화면)
-        onContentProcessDidTerminate={() => webview.current?.reload()}
-        // 안드로이드: 확대 버튼 숨김, 웹 화면 프로세스가 죽으면 웹뷰를 새로 만든다(그대로 두면 앱이 꺼진다)
-        setBuiltInZoomControls={false}
-        onRenderProcessGone={() => setGeneration((n) => n + 1)}
-        webviewDebuggingEnabled={__DEV__}
-      />
+      {started ? (
+        <WebView<object>
+          key={generation}
+          ref={webview}
+          source={{ uri: webUrl(path) }}
+          style={{ backgroundColor: colors.background }}
+          applicationNameForUserAgent={APP_USER_AGENT}
+          injectedJavaScriptBeforeContentLoaded={APP_BOOT_SCRIPT}
+          onShouldStartLoadWithRequest={shouldStartLoad}
+          // 새 창으로 여는 링크(target="_blank", window.open)
+          onOpenWindow={({ nativeEvent }) => {
+            const { targetUrl } = nativeEvent;
+            if (isOwnSite(targetUrl)) {
+              webview.current?.injectJavaScript(`location.assign(${JSON.stringify(targetUrl)}); true;`);
+            } else {
+              openOutside(targetUrl, colors.accent);
+            }
+          }}
+          onNavigationStateChange={(state) => {
+            canGoBack.current = state.canGoBack;
+          }}
+          onLoadEnd={hideSplash}
+          startInLoadingState
+          renderLoading={() => (
+            <View style={[StyleSheet.absoluteFill, styles.center, { backgroundColor: colors.background }]}>
+              <ActivityIndicator color={colors.muted} />
+            </View>
+          )}
+          renderError={() => (
+            <OfflineNotice
+              onRetry={() => {
+                webview.current?.reload();
+              }}
+            />
+          )}
+          // iOS: 당겨서 새로고침, 왼쪽 끝에서 밀어 뒤로 가기, 아래 탭 막대만큼 자동 여백
+          pullToRefreshEnabled
+          allowsBackForwardNavigationGestures
+          contentInsetAdjustmentBehavior="automatic"
+          allowsLinkPreview={false}
+          decelerationRate="normal"
+          // iOS가 메모리 부족으로 웹 화면을 내렸으면 다시 불러온다(그대로 두면 하얀 화면)
+          onContentProcessDidTerminate={() => webview.current?.reload()}
+          // 안드로이드: 확대 버튼 숨김, 웹 화면 프로세스가 죽으면 웹뷰를 새로 만든다(그대로 두면 앱이 꺼진다)
+          setBuiltInZoomControls={false}
+          onRenderProcessGone={() => setGeneration((n) => n + 1)}
+          webviewDebuggingEnabled={__DEV__}
+        />
+      ) : (
+        <View style={[styles.fill, { backgroundColor: colors.background }]} />
+      )}
     </View>
   );
 }

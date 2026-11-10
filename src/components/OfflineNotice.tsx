@@ -12,7 +12,7 @@ export default function OfflineNotice({ onRetry }: { onRetry: () => void }) {
       <Pressable
         accessibilityRole="button"
         onPress={onRetry}
-        style={({ pressed }) => [styles.button, { backgroundColor: colors.accent, opacity: pressed ? 0.8 : 1 }]}
+        style={({ pressed }) => [styles.button, { backgroundColor: colors.accentFill, opacity: pressed ? 0.8 : 1 }]}
       >
         <Text style={styles.buttonText}>다시 시도</Text>
       </Pressable>

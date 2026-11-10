@@ -12,6 +12,8 @@ const light = {
   accent: "#2563eb",
   /** 연파랑(웹 --accent-soft). 안드로이드 선택 탭 알약 */
   accentSoft: "#e8efff",
+  /** 채운 버튼 바탕(웹 --accent). 흰 글자를 올린다. 밝게·어둡게 같은 색 */
+  accentFill: "#2563eb",
 };
 
 const dark: typeof light = {
@@ -21,6 +23,7 @@ const dark: typeof light = {
   muted: "#9aa3b0",
   accent: "#8db1ff", // 어두운 바탕 위 글자·아이콘용 파랑(웹 --accent-ink)
   accentSoft: "#1d2a47",
+  accentFill: "#2563eb",
 };
 
 export type Colors = typeof light;

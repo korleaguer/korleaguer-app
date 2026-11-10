@@ -8,7 +8,7 @@ import { WebView } from "react-native-webview";
 import type { ShouldStartLoadRequest } from "react-native-webview/lib/WebViewTypes";
 
 import OfflineNotice from "@/components/OfflineNotice";
-import { APP_BOOT_SCRIPT, APP_USER_AGENT, appEventScript, isOwnSite, webUrl } from "@/lib/site";
+import { APP_BOOT_SCRIPT, APP_USER_AGENT, appEventScript, isOwnSite, parseWebMessage, webUrl } from "@/lib/site";
 import { hideSplash } from "@/lib/splash";
 import { useColors } from "@/lib/theme";
 
@@ -44,6 +44,14 @@ export default function WebTab({ path }: { path: string }) {
   const active = useRef(false);
   // 처음 보일 때 웹뷰를 만든다. 앱을 켜자마자 세 탭이 한꺼번에 웹을 불러오지 않게.
   const [started, setStarted] = useState(false);
+  // 첫 화면의 글과 틀이 준비됐나. 준비 전에는 웹 바탕색 위에 로딩 표시를 덮는다.
+  // react-native-webview의 startInLoadingState는 사진·로고까지 다 받은 뒤(load)에야 걷혀서,
+  // 이미지 서버가 느리면 다 그려진 화면을 몇십 초씩 가린다(시뮬레이터에서 실제로 약 40초).
+  const [ready, setReady] = useState(false);
+  const markReady = useCallback(() => {
+    setReady(true);
+    hideSplash();
+  }, []);
   // 이 값을 바꾸면 웹뷰를 새로 만든다(안드로이드에서 웹 화면을 그리던 프로세스가 죽었을 때)
   const [generation, setGeneration] = useState(0);
 
@@ -118,13 +126,12 @@ export default function WebTab({ path }: { path: string }) {
           onNavigationStateChange={(state) => {
             canGoBack.current = state.canGoBack;
           }}
-          onLoadEnd={hideSplash}
-          startInLoadingState
-          renderLoading={() => (
-            <View style={[StyleSheet.absoluteFill, styles.center, { backgroundColor: colors.background }]}>
-              <ActivityIndicator color={colors.muted} />
-            </View>
-          )}
+          // 글과 틀이 준비되면(APP_BOOT_SCRIPT의 ready) 바로 보여 준다
+          onMessage={({ nativeEvent }) => {
+            if (parseWebMessage(nativeEvent.data)?.type === "ready") markReady();
+          }}
+          // ready를 보내지 못한 문서(오류 화면 등)도 다 불러오면 보여 준다
+          onLoadEnd={markReady}
           renderError={() => (
             <OfflineNotice
               onRetry={() => {
@@ -145,8 +152,11 @@ export default function WebTab({ path }: { path: string }) {
           onRenderProcessGone={() => setGeneration((n) => n + 1)}
           webviewDebuggingEnabled={__DEV__}
         />
-      ) : (
-        <View style={[styles.fill, { backgroundColor: colors.background }]} />
+      ) : null}
+      {!ready && (
+        <View style={[StyleSheet.absoluteFill, styles.center, { top: insets.top, backgroundColor: colors.background }]}>
+          <ActivityIndicator color={colors.muted} />
+        </View>
       )}
     </View>
   );

@@ -44,6 +44,7 @@ const APP_EVENT = "korleaguer:app";
  *   <html>이 아직 없을 수 있어서, 생기는 순간 붙인다(첫 화면이 그려지기 전).
  * - window.KORLeaguerApp: 웹 스크립트가 앱 안인지, 어느 기기·버전인지 알 수 있게.
  * - 화면 확대(두 손가락 벌리기) 막기: 앱처럼 보이게. 웹 자체의 viewport 설정은 그대로 둔다.
+ * - 문서의 글과 틀이 준비되면(DOMContentLoaded) 앱에 {type:"ready"}를 보낸다(WebMessage).
  * 마지막 `true;`는 react-native-webview가 요구하는 값(없으면 iOS에서 경고).
  */
 export const APP_BOOT_SCRIPT = `(function () {
@@ -62,6 +63,8 @@ export const APP_BOOT_SCRIPT = `(function () {
   document.addEventListener("DOMContentLoaded", function () {
     var meta = document.querySelector('meta[name="viewport"]');
     if (meta) meta.setAttribute("content", "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no");
+    // 글과 틀이 준비됐다고 앱에 알린다. 사진·로고를 다 받을 때까지(load) 기다리지 않고 바로 화면을 보여 주려고.
+    if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify({ type: "ready" }));
   });
 })();
 true;`;
@@ -71,6 +74,22 @@ export type AppEvent =
   | { type: "focus" }
   /** 지금 보고 있는 탭을 한 번 더 눌렀다 → 탭 첫 화면으로, 이미 첫 화면이면 맨 위로 */
   | { type: "tab-root"; path: string };
+
+/** 웹뷰 안 스크립트가 앱으로 보내는 메시지(window.ReactNativeWebView.postMessage, JSON 문자열) */
+export type WebMessage = { type: "ready" };
+
+/** 앱이 모르는 모양이면 null */
+export function parseWebMessage(data: string): WebMessage | null {
+  try {
+    const message: unknown = JSON.parse(data);
+    if (typeof message === "object" && message !== null && (message as { type?: unknown }).type === "ready") {
+      return { type: "ready" };
+    }
+  } catch {
+    // 웹이 다른 용도로 보낸 문자열은 무시한다
+  }
+  return null;
+}
 
 /** 웹에 앱 이벤트를 보내는 스크립트(webview.injectJavaScript에 넣는다) */
 export function appEventScript(event: AppEvent): string {

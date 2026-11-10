@@ -48,7 +48,7 @@ CI(`.github/workflows/ci.yml`)가 PR마다 위 네 가지를 돌린다. 앱 파�
 - 다른 탭에 다녀오면 웹이 최신 데이터로 다시 그린다(다른 탭에서 '내 선수'를 바꿨을 수 있어서). 지금 탭을 다시 누르면 탭 첫 화면으로, 이미 첫 화면이면 맨 위로 간다.
 - 우리 웹이 아닌 링크(MLB 공식 페이지 등)는 앱 위에 뜨는 브라우저 창으로 연다. 전화·메일 링크는 기기 앱으로.
 - 웹을 못 불러오면(인터넷 끊김, 서버 꺼짐) 앱이 그린 "다시 시도" 안내가 뜬다.
-- 첫 화면이 다 뜰 때까지(최대 4초) 시작 화면(파란 K)을 덮어 두어 하얀 깜빡임이 없다.
+- 첫 화면의 글과 틀이 준비될 때까지(최대 4초) 시작 화면(파란 K)을 덮어 두어 하얀 깜빡임이 없다. 사진·로고를 다 받을 때까지는 기다리지 않는다(이미지 서버가 느려도 화면은 바로 보인다).
 - iOS: 당겨서 새로고침, 왼쪽 끝에서 밀어 뒤로 가기, iOS 26의 유리 탭 막대. 안드로이드: 뒤로 버튼이 웹에서 먼저 뒤로 간다.
 - 화면 확대(두 손가락)는 막는다. 앱처럼 보이게 하려는 것이다.
 - 다크 모드는 기기 설정을 따른다(웹도 같이 바뀐다).
@@ -57,7 +57,7 @@ CI(`.github/workflows/ci.yml`)가 PR마다 위 네 가지를 돌린다. 앱 파�
 
 앱이 웹에 알려 주는 것(웹 쪽 처리는 korleaguer-web `src/components/AppBridge.tsx`, `globals.css`의 `in-app:`):
 
-- 문서를 그리기 전에 `<html data-app="ios|android">`를 붙이고 `window.KORLeaguerApp = { platform, version }`을 둔다. 웹은 이 표시로 위쪽 메뉴를 숨기고, 누름 번쩍임·길게 누르기 메뉴·글자 선택을 끈다.
+- 문서를 그리기 전에 `<html data-app="ios|android">`를 붙이고 `window.KORLeaguerApp = { platform, version }`을 둔다. 글과 틀이 준비되면(DOMContentLoaded) 앱에 `{"type":"ready"}`를 보낸다(웹 수정 없이 앱 스크립트가 보낸다). 웹은 이 표시로 위쪽 메뉴를 숨기고, 누름 번쩍임·길게 누르기 메뉴·글자 선택을 끈다.
 - User-Agent 끝에 `KORLeaguerApp/<버전> (<ios|android>)`를 붙인다.
 - 이벤트: `window`에 `korleaguer:app` CustomEvent를 보낸다. `detail`은 `{ type: "focus" }`(탭에 돌아옴) 또는 `{ type: "tab-root", path }`(지금 탭을 다시 누름).
 - 이 약속은 `src/lib/site.ts` 한 곳에 있다. 바꾸면 웹도 함께 바꾼다.

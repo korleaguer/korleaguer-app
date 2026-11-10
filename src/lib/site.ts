@@ -70,7 +70,7 @@ export const APP_BOOT_SCRIPT = `(function () {
 true;`;
 
 export type AppEvent =
-  /** 다른 탭에 갔다가 이 탭으로 돌아왔다 → 웹이 최신 데이터로 다시 그린다 */
+  /** 다른 탭이나 다른 앱에 갔다가 이 탭으로 돌아왔다 → 웹이 최신 데이터로 다시 그린다 */
   | { type: "focus" }
   /** 지금 보고 있는 탭을 한 번 더 눌렀다 → 탭 첫 화면으로, 이미 첫 화면이면 맨 위로 */
   | { type: "tab-root"; path: string };

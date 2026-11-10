@@ -2,7 +2,7 @@
 import { useFocusEffect, useNavigation } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, BackHandler, Linking, Platform, StyleSheet, View } from "react-native";
+import { ActivityIndicator, AppState, BackHandler, Linking, Platform, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import type { ShouldStartLoadRequest } from "react-native-webview/lib/WebViewTypes";
@@ -17,6 +17,12 @@ import { useColors } from "@/lib/theme";
  * 속성 타입이 `WebViewProps & undefined` = never가 되어 어떤 속성도 넣을 수 없다. 빈 객체 타입으로 채운다.
  */
 type AppWebView = WebView<object>;
+
+/**
+ * 앱을 이만큼 넘게 백그라운드에 뒀다가 돌아오면 보고 있던 화면을 최신으로 다시 그린다.
+ * 잠깐 다른 앱을 보고 오는 정도(알림 확인 등)에는 다시 받지 않는다.
+ */
+const REFRESH_AFTER_BACKGROUND_MS = 60_000;
 
 /** 앱 안에서 그대로 열어도 되는 주소(빈 문서, 웹이 만든 임시 주소) */
 const INTERNAL_SCHEMES = /^(about|data|blob|javascript):/i;
@@ -78,6 +84,24 @@ export default function WebTab({ path }: { path: string }) {
       };
     }, []),
   );
+
+  // 앱을 다시 열었을 때: 웹뷰도 웹도 스스로 새로 받지 않아서, 다음 날 열어도 어제 기록이 그대로였다.
+  // 오래 나가 있었으면 보고 있는 탭만 다시 그린다(스크롤 유지). 다른 탭은 탭에 돌아올 때 위의 focus로 다시 그린다.
+  useEffect(() => {
+    let backgroundAt: number | null = null;
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "background") {
+        backgroundAt = Date.now();
+      } else if (state === "active" && backgroundAt !== null) {
+        const away = Date.now() - backgroundAt;
+        backgroundAt = null;
+        if (away >= REFRESH_AFTER_BACKGROUND_MS && active.current) {
+          webview.current?.injectJavaScript(appEventScript({ type: "focus" }));
+        }
+      }
+    });
+    return () => sub.remove();
+  }, []);
 
   // 보고 있는 탭을 한 번 더 누르면 탭 첫 화면으로(이미 첫 화면이면 맨 위로). 웹이 부드럽게 옮긴다.
   // navigation.isFocused()는 쓰지 않는다. 네이티브 탭은 누르는 순간 선택이 이미 바뀌어 있어서,

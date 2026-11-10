@@ -15,7 +15,8 @@ export default function RootLayout() {
       <StatusBar style="auto" />
       {/*
         고른 탭은 웹의 '현재 메뉴'와 같은 색: 연파랑 알약(안드로이드 표시줄, iOS는 유리 알약) + 진한 파랑.
-        아이콘은 모두 채운 모양(iOS 탭 막대 관례). 안 고른 탭도 같은 모양에 흐린 회색이라 굵기가 섞이지 않는다.
+        아이콘은 모두 채운 모양(iOS 탭 막대 관례)이라 고른 탭과 안 고른 탭의 굵기가 섞이지 않는다.
+        안 고른 탭 색: iOS 26+ 유리 탭 막대는 시스템이 정하고(밝게 검정·어둡게 흰색), 그 밖에서는 iconColor.default(흐린 회색).
       */}
       <NativeTabs
         tintColor={colors.accentInk}

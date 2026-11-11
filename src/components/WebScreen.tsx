@@ -1,5 +1,6 @@
-// 탭 하나 = 웹뷰 하나. 탭마다 따로라서 탭을 오가도 스크롤과 뒤로 가기 기록이 남는다.
-import { useFocusEffect, useNavigation } from "expo-router";
+// 화면 하나 = 웹뷰 하나. 탭 첫 화면도, 그 위에 쌓는 하위 화면(선수 페이지 등)도 이것이다.
+// 화면마다 웹뷰가 따로라서, 하위 화면을 닫으면 아래 화면이 스크롤까지 그대로 다시 보인다.
+import { router, useFocusEffect, useNavigation } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, AppState, BackHandler, Linking, Platform, StyleSheet, View } from "react-native";
@@ -10,6 +11,7 @@ import type { ShouldStartLoadRequest } from "react-native-webview/lib/WebViewTyp
 import OfflineNotice from "@/components/OfflineNotice";
 import { APP_BOOT_SCRIPT, APP_USER_AGENT, appEventScript, isOwnSite, parseWebMessage, webUrl } from "@/lib/site";
 import { hideSplash } from "@/lib/splash";
+import { TABS, tabOfRoot, type TabId } from "@/lib/tabs";
 import { useColors } from "@/lib/theme";
 
 /**
@@ -39,14 +41,26 @@ function openOutside(url: string, toolbarColor: string): void {
   }
 }
 
-export default function WebTab({ path }: { path: string }) {
+/** 쌓는 화면마다 붙이는 번호(TabStack의 getId). 같은 선수 화면도 따로 쌓인다 */
+let nextScreenId = 1;
+
+interface Props {
+  /** 이 화면이 있는 탭. 새 화면은 이 탭에 쌓는다 */
+  tab: TabId;
+  /** 띄울 웹 경로("/players/1") */
+  path: string;
+  /** 탭 첫 화면인가(맨 아래 화면). 아니면 하위 화면 */
+  isRoot?: boolean;
+}
+
+export default function WebScreen({ tab, path, isRoot = false }: Props) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const webview = useRef<AppWebView>(null);
   const canGoBack = useRef(false);
   const focusedBefore = useRef(false);
-  // 지금 이 탭이 보이는 중인가. 포커스 효과가 바꾸므로, 탭 누름 순간에는 '누르기 전' 상태다.
+  // 지금 이 화면이 보이는 중인가(탭이 골라져 있고 스택 맨 위). 탭 누름 순간에는 '누르기 전' 상태다.
   const active = useRef(false);
   // 처음 보일 때 웹뷰를 만든다. 앱을 켜자마자 세 탭이 한꺼번에 웹을 불러오지 않게.
   const [started, setStarted] = useState(false);
@@ -63,13 +77,14 @@ export default function WebTab({ path }: { path: string }) {
 
   useFocusEffect(
     useCallback(() => {
-      // 다른 탭에 다녀오면 웹에 알린다. 그사이 다른 탭에서 '내 선수'를 바꿨을 수 있어서 웹이 최신으로 다시 그린다.
+      // 다른 탭이나 위에 쌓인 화면에 다녀오면 웹에 알린다. 그사이 '내 선수'를 바꿨을 수 있어서 웹이 최신으로 다시 그린다.
       if (focusedBefore.current) webview.current?.injectJavaScript(appEventScript({ type: "focus" }));
       focusedBefore.current = true;
       active.current = true;
       setStarted(true);
 
-      // 안드로이드 뒤로 버튼: 웹에서 뒤로 갈 곳이 있으면 웹에서 뒤로, 없으면 기본 동작(앱 닫기)
+      // 안드로이드 뒤로 버튼: 이 화면 웹 안에서 뒤로 갈 곳(필터를 바꾼 기록 등)이 있으면 웹에서 뒤로,
+      // 없으면 기본 동작(하위 화면이면 닫기, 탭 첫 화면이면 앱 닫기)
       const sub =
         Platform.OS === "android"
           ? BackHandler.addEventListener("hardwareBackPress", () => {
@@ -86,7 +101,7 @@ export default function WebTab({ path }: { path: string }) {
   );
 
   // 앱을 다시 열었을 때: 웹뷰도 웹도 스스로 새로 받지 않아서, 다음 날 열어도 어제 기록이 그대로였다.
-  // 오래 나가 있었으면 보고 있는 탭만 다시 그린다(스크롤 유지). 다른 탭은 탭에 돌아올 때 위의 focus로 다시 그린다.
+  // 오래 나가 있었으면 보고 있는 화면만 다시 그린다(스크롤 유지). 다른 화면은 다시 보일 때 위의 focus로 다시 그린다.
   useEffect(() => {
     let backgroundAt: number | null = null;
     const sub = AppState.addEventListener("change", (state) => {
@@ -103,15 +118,38 @@ export default function WebTab({ path }: { path: string }) {
     return () => sub.remove();
   }, []);
 
-  // 보고 있는 탭을 한 번 더 누르면 탭 첫 화면으로(이미 첫 화면이면 맨 위로). 웹이 부드럽게 옮긴다.
+  // 보고 있는 탭을 한 번 더 누르면:
+  // - 하위 화면이면 탭 첫 화면까지 닫는다. iOS는 네이티브 탭이 스스로 하고, 안드로이드는 여기서 한다.
+  // - 탭 첫 화면이면 웹 첫 화면으로(이미 첫 화면이면 맨 위로). 웹이 부드럽게 옮긴다.
+  // 탭 누름은 이 스택을 품은 탭 화면(getParent)에 온다.
   // navigation.isFocused()는 쓰지 않는다. 네이티브 탭은 누르는 순간 선택이 이미 바뀌어 있어서,
   // 다른 탭에서 넘어온 첫 누름도 '다시 누름'으로 보일 수 있다.
-  useEffect(
-    () =>
-      navigation.addListener("tabPress" as "focus", () => {
-        if (active.current) webview.current?.injectJavaScript(appEventScript({ type: "tab-root", path }));
-      }),
-    [navigation, path],
+  useEffect(() => {
+    const tabNavigation = navigation.getParent();
+    if (!tabNavigation) return;
+    return tabNavigation.addListener("tabPress" as "focus", () => {
+      if (!active.current) return;
+      if (isRoot) webview.current?.injectJavaScript(appEventScript({ type: "tab-root", path }));
+      else if (Platform.OS === "android") router.dismissAll();
+    });
+  }, [navigation, path, isRoot]);
+
+  /**
+   * 같은 사이트의 다른 화면을 연다. 탭 첫 화면 주소면 그 탭으로 가고(쌓지 않는다),
+   * 아니면 이 탭에 새 화면으로 쌓는다(오른쪽에서 밀려 들어온다).
+   */
+  const lastOpenAt = useRef(0);
+  const openScreen = useCallback(
+    (target: string) => {
+      // 링크를 빠르게 두 번 누르면 같은 화면이 두 장 쌓이지 않게, 밀려 들어오는 동안(0.6초) 온 요청은 버린다
+      const now = Date.now();
+      if (now - lastOpenAt.current < 600) return;
+      lastOpenAt.current = now;
+      const rootTab = tabOfRoot(target.split(/[?#]/)[0]);
+      if (rootTab) router.navigate(TABS[rootTab].root);
+      else router.push({ pathname: TABS[tab].sub, params: { path: target, id: String(nextScreenId++) } });
+    },
+    [tab],
   );
 
   const shouldStartLoad = useCallback(
@@ -127,22 +165,27 @@ export default function WebTab({ path }: { path: string }) {
   );
 
   return (
-    // 위쪽 상태 막대(시계·배터리) 자리는 웹 머리글과 같은 색으로 칠해 이어 보이게 한다.
-    <View style={[styles.fill, { paddingTop: insets.top, backgroundColor: colors.surface }]}>
+    // 웹 뒤 바탕은 앱이 웹 바탕색으로 칠한다. 웹뷰는 투명하게 두어서, 웹이 아직(또는 다시) 그려지지 않은 순간에도
+    // 흰색 대신 이 색이 보인다(어두운 모드에서 밀어 돌아갈 때 아래 화면이 잠깐 하얗게 비치던 것).
+    <View style={[styles.fill, { paddingTop: insets.top, backgroundColor: colors.background }]}>
+      {/* 위쪽 상태 막대(시계·배터리) 자리는 웹 머리글과 같은 색으로 칠해 이어 보이게 한다 */}
+      <View style={[styles.statusBar, { height: insets.top, backgroundColor: colors.surface }]} />
       {started ? (
         <WebView<object>
           key={generation}
           ref={webview}
           source={{ uri: webUrl(path) }}
-          style={{ backgroundColor: colors.background }}
+          // 불투명 웹뷰는 그림이 없는 동안 흰색을 내보인다. 투명하게 두고 뒤의 앱 바탕색이 비치게 한다
+          style={styles.transparent}
           applicationNameForUserAgent={APP_USER_AGENT}
           injectedJavaScriptBeforeContentLoaded={APP_BOOT_SCRIPT}
           onShouldStartLoadWithRequest={shouldStartLoad}
-          // 새 창으로 여는 링크(target="_blank", window.open)
+          // 새 창으로 여는 링크(target="_blank", window.open). 우리 웹이면 새 화면으로 쌓는다.
           onOpenWindow={({ nativeEvent }) => {
             const { targetUrl } = nativeEvent;
             if (isOwnSite(targetUrl)) {
-              webview.current?.injectJavaScript(`location.assign(${JSON.stringify(targetUrl)}); true;`);
+              const { pathname, search, hash } = new URL(targetUrl);
+              openScreen(pathname + search + hash);
             } else {
               openOutside(targetUrl, colors.accent);
             }
@@ -150,9 +193,16 @@ export default function WebTab({ path }: { path: string }) {
           onNavigationStateChange={(state) => {
             canGoBack.current = state.canGoBack;
           }}
-          // 글과 틀이 준비되면(APP_BOOT_SCRIPT의 ready) 바로 보여 준다
           onMessage={({ nativeEvent }) => {
-            if (parseWebMessage(nativeEvent.data)?.type === "ready") markReady();
+            const message = parseWebMessage(nativeEvent.data);
+            // 글과 틀이 준비되면(APP_BOOT_SCRIPT의 ready) 바로 보여 준다
+            if (message?.type === "ready") markReady();
+            else if (message?.type === "open") openScreen(message.path);
+            // 아래 화면이 없으면(딥 링크로 하위 화면부터 열린 경우) 그 탭 첫 화면으로 간다
+            else if (message?.type === "back") {
+              if (navigation.canGoBack()) navigation.goBack();
+              else router.replace(TABS[tab].root);
+            }
           }}
           // ready를 보내지 못한 문서(오류 화면 등)도 다 불러오면 보여 준다
           onLoadEnd={markReady}
@@ -161,15 +211,19 @@ export default function WebTab({ path }: { path: string }) {
               onRetry={() => {
                 webview.current?.reload();
               }}
+              onBack={isRoot ? undefined : () => (navigation.canGoBack() ? navigation.goBack() : router.replace(TABS[tab].root))}
             />
           )}
-          // iOS: 당겨서 새로고침, 왼쪽 끝에서 밀어 뒤로 가기, 아래 탭 막대만큼 자동 여백
+          // iOS: 당겨서 새로고침, 아래 탭 막대만큼 자동 여백.
+          // 왼쪽 끝에서 밀기는 하위 화면이면 네이티브 스택이 화면을 닫는다. 그래서 웹뷰의 뒤로 밀기는 탭 첫 화면에서만 켠다
+          // (첫 화면 웹 안에서 필터를 바꾼 기록을 되돌릴 때).
           pullToRefreshEnabled
-          allowsBackForwardNavigationGestures
+          allowsBackForwardNavigationGestures={isRoot}
           contentInsetAdjustmentBehavior="automatic"
           allowsLinkPreview={false}
           decelerationRate="normal"
-          // iOS가 메모리 부족으로 웹 화면을 내렸으면 다시 불러온다(그대로 두면 하얀 화면)
+          // iOS가 메모리 부족으로 웹 화면을 내렸으면 다시 불러온다(그대로 두면 하얀 화면).
+          // 화면을 여러 장 쌓으면 아래에 깔린 화면이 내려질 수 있는데, 다시 보일 때 이것으로 살아난다.
           onContentProcessDidTerminate={() => webview.current?.reload()}
           // 안드로이드: 확대 버튼 숨김, 웹 화면 프로세스가 죽으면 웹뷰를 새로 만든다(그대로 두면 앱이 꺼진다)
           setBuiltInZoomControls={false}
@@ -189,4 +243,6 @@ export default function WebTab({ path }: { path: string }) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   center: { alignItems: "center", justifyContent: "center" },
+  statusBar: { position: "absolute", top: 0, left: 0, right: 0 },
+  transparent: { backgroundColor: "transparent" },
 });

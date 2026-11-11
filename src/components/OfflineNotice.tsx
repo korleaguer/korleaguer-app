@@ -1,9 +1,10 @@
 // 웹을 불러오지 못했을 때(인터넷 끊김, 서버 꺼짐) 웹뷰 자리에 보이는 안내. 웹이 아니라 앱이 직접 그린다.
+// 하위 화면이면 웹 머리글(뒤로 화살표)이 없으므로 '돌아가기'도 둔다.
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { useColors } from "@/lib/theme";
 
-export default function OfflineNotice({ onRetry }: { onRetry: () => void }) {
+export default function OfflineNotice({ onRetry, onBack }: { onRetry: () => void; onBack?: () => void }) {
   const colors = useColors();
   return (
     <View style={[StyleSheet.absoluteFill, styles.wrap, { backgroundColor: colors.background }]}>
@@ -16,6 +17,16 @@ export default function OfflineNotice({ onRetry }: { onRetry: () => void }) {
       >
         <Text style={styles.buttonText}>다시 시도</Text>
       </Pressable>
+      {onBack && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={onBack}
+          hitSlop={8}
+          style={({ pressed }) => [styles.link, { opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Text style={[styles.linkText, { color: colors.accent }]}>돌아가기</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -26,4 +37,6 @@ const styles = StyleSheet.create({
   body: { fontSize: 15, textAlign: "center" },
   button: { marginTop: 16, borderRadius: 12, paddingHorizontal: 24, paddingVertical: 12 },
   buttonText: { color: "#ffffff", fontSize: 16, fontWeight: "700" },
+  link: { paddingHorizontal: 16, paddingVertical: 10 },
+  linkText: { fontSize: 15, fontWeight: "600" },
 });

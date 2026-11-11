@@ -22,18 +22,30 @@ export function isOwnSite(url: string): boolean {
   return WEB_ORIGIN !== null && originOf(url) === WEB_ORIGIN;
 }
 
-/** 탭 첫 화면 경로("/players") → 전체 주소 */
+/** 웹 경로("/players/1?x=1") → 전체 주소. "/"로 시작하지 않는 값(딥 링크로 들어온 이상한 값 등)은 첫 화면으로 */
 export function webUrl(path: string): string {
-  return WEB_URL + path;
+  return WEB_URL + (isSitePath(path) ? path : "/");
+}
+
+/** 우리 사이트 안 경로인가("/players"는 되고 "//다른곳"·"https://..."·"@다른곳"은 안 됨) */
+export function isSitePath(path: unknown): path is string {
+  return typeof path === "string" && path.startsWith("/") && !path.startsWith("//");
 }
 
 const appVersion = Constants.expoConfig?.version ?? "0";
 
 /**
- * 웹뷰가 보내는 User-Agent 끝에 붙는 이름. 웹 서버 기록에서 앱 접속을 구분할 때 쓴다.
- * 예: "... Mobile/15E148 KORLeaguerApp/0.1.0 (ios)"
+ * 이 앱이 할 수 있는 일. 웹은 window.KORLeaguerApp.features로 보고 모양·동작을 고른다.
+ * 옛 앱(0.1.x)에는 이 값이 없으므로, 웹은 값이 없으면 옛 동작을 지킨다.
+ * - "stack": 하위 화면(선수 페이지 등)을 네이티브 화면으로 쌓는다. 웹의 '뒤로' 버튼은 앱에 {type:"back"}을 보낸다.
  */
-export const APP_USER_AGENT = `KORLeaguerApp/${appVersion} (${Platform.OS})`;
+const APP_FEATURES = ["stack"] as const;
+
+/**
+ * 웹뷰가 보내는 User-Agent 끝에 붙는 이름. 웹 서버 기록에서 앱 접속과 앱 기능을 구분할 때 쓴다.
+ * 예: "... Mobile/15E148 KORLeaguerApp/0.2.0 (ios; stack)"
+ */
+export const APP_USER_AGENT = `KORLeaguerApp/${appVersion} (${[Platform.OS, ...APP_FEATURES].join("; ")})`;
 
 /** 웹이 앱 이벤트를 받는 이름. 웹은 window에서 이 이름으로 듣는다(web/src/components/AppBridge.tsx) */
 const APP_EVENT = "korleaguer:app";
@@ -42,14 +54,17 @@ const APP_EVENT = "korleaguer:app";
  * 웹 문서가 만들어지자마자(내용을 읽기 전에) 실행하는 스크립트.
  * - <html data-app="ios|android">: 웹이 앱 안에서만 쓰는 모양(위쪽 메뉴 숨기기 등)을 이 표시로 켠다.
  *   <html>이 아직 없을 수 있어서, 생기는 순간 붙인다(첫 화면이 그려지기 전).
- * - window.KORLeaguerApp: 웹 스크립트가 앱 안인지, 어느 기기·버전인지 알 수 있게.
+ * - window.KORLeaguerApp: 웹 스크립트가 앱 안인지, 어느 기기·버전·기능(features)인지 알 수 있게.
+ * - 같은 사이트의 다른 화면으로 가는 링크를 누르면 웹 안에서 바꾸지 않고 앱에 {type:"open", path}를 보낸다.
+ *   앱이 그 화면을 새 네이티브 화면으로 밀어 넣는다. 같은 주소에서 ?·# 뒤만 바뀌는 링크(필터 등)는 웹이 그대로 처리한다.
+ *   React(Next.js 링크)보다 먼저 받도록 window의 capture 단계에서 듣고, 가로챈 클릭은 웹으로 내려보내지 않는다.
  * - 화면 확대(두 손가락 벌리기) 막기: 앱처럼 보이게. 웹 자체의 viewport 설정은 그대로 둔다.
  * - 문서의 글과 틀이 준비되면(DOMContentLoaded) 앱에 {type:"ready"}를 보낸다(WebMessage).
  * 마지막 `true;`는 react-native-webview가 요구하는 값(없으면 iOS에서 경고).
  */
 export const APP_BOOT_SCRIPT = `(function () {
   var platform = ${JSON.stringify(Platform.OS)};
-  window.KORLeaguerApp = { platform: platform, version: ${JSON.stringify(appVersion)} };
+  window.KORLeaguerApp = { platform: platform, version: ${JSON.stringify(appVersion)}, features: ${JSON.stringify(APP_FEATURES)} };
   function mark() {
     var root = document.documentElement;
     if (!root) return false;
@@ -60,6 +75,21 @@ export const APP_BOOT_SCRIPT = `(function () {
     var observer = new MutationObserver(function () { if (mark()) observer.disconnect(); });
     observer.observe(document, { childList: true });
   }
+  window.addEventListener("click", function (event) {
+    if (!window.ReactNativeWebView || event.defaultPrevented || event.button !== 0) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    var target = event.target;
+    var link = target && target.closest ? target.closest("a[href]") : null;
+    if (!link || (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
+    // 링크 안의 버튼·입력칸은 그 요소가 처리한다
+    var control = target.closest("button, input, select, textarea, label, summary, [role=button]");
+    if (control && link.contains(control)) return;
+    var url = new URL(link.href, location.href);
+    if (url.origin !== location.origin || url.pathname === location.pathname) return;
+    event.preventDefault();
+    event.stopPropagation();
+    window.ReactNativeWebView.postMessage(JSON.stringify({ type: "open", path: url.pathname + url.search + url.hash }));
+  }, true);
   document.addEventListener("DOMContentLoaded", function () {
     var meta = document.querySelector('meta[name="viewport"]');
     if (meta) meta.setAttribute("content", "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no");
@@ -76,15 +106,22 @@ export type AppEvent =
   | { type: "tab-root"; path: string };
 
 /** 웹뷰 안 스크립트가 앱으로 보내는 메시지(window.ReactNativeWebView.postMessage, JSON 문자열) */
-export type WebMessage = { type: "ready" };
+export type WebMessage =
+  /** 첫 화면의 글과 틀이 준비됐다(APP_BOOT_SCRIPT) */
+  | { type: "ready" }
+  /** 같은 사이트의 다른 화면 링크를 눌렀다(APP_BOOT_SCRIPT) → 새 화면으로 쌓는다 */
+  | { type: "open"; path: string }
+  /** 웹의 '뒤로' 버튼(korleaguer-web AppBackButton)을 눌렀다 → 이 화면을 닫는다 */
+  | { type: "back" };
 
 /** 앱이 모르는 모양이면 null */
 export function parseWebMessage(data: string): WebMessage | null {
   try {
     const message: unknown = JSON.parse(data);
-    if (typeof message === "object" && message !== null && (message as { type?: unknown }).type === "ready") {
-      return { type: "ready" };
-    }
+    if (typeof message !== "object" || message === null) return null;
+    const { type, path } = message as { type?: unknown; path?: unknown };
+    if (type === "ready" || type === "back") return { type };
+    if (type === "open" && isSitePath(path)) return { type, path };
   } catch {
     // 웹이 다른 용도로 보낸 문자열은 무시한다
   }

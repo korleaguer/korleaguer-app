@@ -1,0 +1,280 @@
+// 웹이 아직 그려지지 않은 동안 덮는 회색 뼈대(토스 TDS Skeleton처럼).
+// 빙글이만 있는 빈 화면 대신, 웹 머리글과 같은 자리·크기의 머리글과 곧 나올 화면 모양을 닮은 회색 상자를 먼저 보여 준다.
+// 웹이 준비되면 짧게 사라지고, 그 자리에 같은 모양의 웹 머리글이 이어서 보인다.
+// 크기·여백은 웹(korleaguer-web)의 SiteHeader(높이 56, 좌우 16), main(좌우 12, 위 16), 카드(모서리 16)를 따른다.
+import { useEffect, useState } from "react";
+import { AccessibilityInfo, Animated, Pressable, StyleSheet, Text, View, type DimensionValue } from "react-native";
+
+import type { Colors } from "@/lib/theme";
+
+/** 뼈대 모양: 선수 화면, 기사 화면, 그 밖(선수 목록·탭 첫 화면) */
+export type SkeletonKind = "player" | "article" | "list";
+
+/** 웹 경로("/players/1?x=1")로 뼈대 모양을 고른다 */
+export function skeletonKindOf(path: string): SkeletonKind {
+  const pathname = path.split(/[?#]/)[0].replace(/\/+$/, "");
+  if (/^\/players\/[^/]+$/.test(pathname)) return "player";
+  if (/^\/news\/[^/]+$/.test(pathname)) return "article";
+  return "list";
+}
+
+/** 웹이 준비된 뒤 뼈대가 사라지는 시간 */
+const FADE_MS = 160;
+/** 회색 상자가 한 번 옅어졌다 돌아오는 데 걸리는 시간의 절반 */
+const PULSE_MS = 900;
+
+interface Props {
+  kind: SkeletonKind;
+  colors: Colors;
+  /** 웹이 준비됐나. true가 되면 짧게 사라지고 그 뒤로는 그리지 않는다 */
+  done: boolean;
+  /** 위 상태 막대 높이. 뼈대는 그 아래부터 덮는다 */
+  top: number;
+  /** 하위 화면이면 머리글에 '뒤로'를 그린다. 웹이 늦어도 바로 돌아갈 수 있다 */
+  onBack?: () => void;
+}
+
+export default function LoadingSkeleton({ kind, colors, done, top, onBack }: Props) {
+  // 애니메이션 값은 화면이 있는 동안 하나만 만든다(렌더 중에 ref를 읽지 않도록 useState로)
+  const [fade] = useState(() => new Animated.Value(1));
+  const [pulse] = useState(() => new Animated.Value(1));
+  const [gone, setGone] = useState(false);
+
+  // 회색 상자가 은은하게 깜빡인다(웹 LoadingBlock의 animate-pulse처럼). 기기의 '동작 줄이기'가 켜져 있으면 가만히 둔다
+  useEffect(() => {
+    let loop: Animated.CompositeAnimation | null = null;
+    let cancelled = false;
+    void AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
+      if (cancelled || reduce) return;
+      loop = Animated.loop(
+        Animated.sequence([
+          Animated.timing(pulse, { toValue: 0.5, duration: PULSE_MS, useNativeDriver: true }),
+          Animated.timing(pulse, { toValue: 1, duration: PULSE_MS, useNativeDriver: true }),
+        ]),
+      );
+      loop.start();
+    });
+    return () => {
+      cancelled = true;
+      loop?.stop();
+    };
+  }, [pulse]);
+
+  useEffect(() => {
+    if (!done) return;
+    Animated.timing(fade, { toValue: 0, duration: FADE_MS, useNativeDriver: true }).start(() => setGone(true));
+  }, [done, fade]);
+
+  if (gone) return null;
+
+  return (
+    <Animated.View
+      // 사라지는 동안에는 손가락이 아래 웹으로 바로 간다
+      pointerEvents={done ? "none" : "auto"}
+      style={[StyleSheet.absoluteFill, { top, opacity: fade, backgroundColor: colors.background }]}
+    >
+      <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.line }]}>
+        {onBack ? (
+          <Pressable
+            onPress={onBack}
+            accessibilityRole="button"
+            accessibilityLabel="뒤로"
+            style={({ pressed }) => [styles.back, pressed && { backgroundColor: colors.surface2 }]}
+          >
+            <View style={[styles.chevron, { borderColor: colors.foreground }]} />
+          </Pressable>
+        ) : null}
+        <View style={styles.logo}>
+          <View style={[styles.logoBox, { backgroundColor: colors.accentFill }]}>
+            <Text style={styles.logoK}>K</Text>
+          </View>
+          <Text style={[styles.logoText, { color: colors.foreground }]}>KOR Leaguer</Text>
+        </View>
+      </View>
+      <Animated.View
+        accessible
+        accessibilityRole="progressbar"
+        accessibilityLabel="불러오는 중"
+        style={[styles.body, { opacity: pulse }]}
+      >
+        {kind === "player" ? (
+          <PlayerShape c={colors} />
+        ) : kind === "article" ? (
+          <ArticleShape c={colors} />
+        ) : (
+          <ListShape c={colors} />
+        )}
+      </Animated.View>
+    </Animated.View>
+  );
+}
+
+/** 회색 상자 하나(글 한 줄, 사진, 칩 자리). 카드가 아니라 페이지 바탕 위에 놓이면 onPage */
+function Bone({
+  c,
+  w,
+  h,
+  r = 6,
+  mt = 0,
+  onPage = false,
+}: {
+  c: Colors;
+  w: DimensionValue;
+  h: number;
+  r?: number;
+  mt?: number;
+  onPage?: boolean;
+}) {
+  return (
+    <View
+      style={{ width: w, height: h, borderRadius: r, marginTop: mt, backgroundColor: onPage ? c.boneOnPage : c.surface2 }}
+    />
+  );
+}
+
+/** 칩 여러 개를 한 줄로(소속·팀·포지션·나이) */
+function Pills({ c, widths, mt }: { c: Colors; widths: number[]; mt: number }) {
+  return (
+    <View style={[styles.row, { marginTop: mt }]}>
+      {widths.map((w, i) => (
+        <Bone key={i} c={c} w={w} h={28} r={14} />
+      ))}
+    </View>
+  );
+}
+
+/** 선수 화면: 배너와 사진이 있는 머리 카드, '시즌 성적' 제목, 성적 칸 2×2 */
+function PlayerShape({ c }: { c: Colors }) {
+  const statCard = (key: number) => (
+    <View key={key} style={[styles.card, styles.statCard, { backgroundColor: c.surface }]}>
+      <Bone c={c} w={40} h={12} />
+      <Bone c={c} w={76} h={26} mt={12} r={8} />
+    </View>
+  );
+  return (
+    <>
+      <View style={[styles.card, { backgroundColor: c.surface, overflow: "hidden" }]}>
+        <View style={{ height: 69, backgroundColor: c.surface2 }} />
+        <View style={styles.heroBody}>
+          <View style={[styles.avatar, { backgroundColor: c.surface2, borderColor: c.surface }]} />
+          <Bone c={c} w={96} h={26} r={8} mt={12} />
+          <Bone c={c} w={130} h={12} mt={12} />
+          <Pills c={c} widths={[70, 110, 58, 64]} mt={18} />
+          <Bone c={c} w={170} h={28} r={14} mt={12} />
+        </View>
+      </View>
+      <View style={styles.sectionTitle}>
+        <Bone c={c} w={130} h={22} onPage />
+      </View>
+      <View style={styles.row}>
+        {[0, 1].map(statCard)}
+      </View>
+      <View style={[styles.row, { marginTop: 8 }]}>
+        {[2, 3].map(statCard)}
+      </View>
+    </>
+  );
+}
+
+/** 기사 화면: 사진, 언론사·날짜, 제목 두 줄, 요약 상자 */
+function ArticleShape({ c }: { c: Colors }) {
+  return (
+    <View style={[styles.card, { backgroundColor: c.surface, overflow: "hidden" }]}>
+      <View style={{ aspectRatio: 16 / 9, backgroundColor: c.surface2 }} />
+      <View style={styles.cardPad}>
+        <Bone c={c} w={140} h={12} />
+        <Bone c={c} w="100%" h={22} mt={12} />
+        <Bone c={c} w="68%" h={22} mt={8} />
+        <View style={[styles.summary, { backgroundColor: c.background }]}>
+          <Bone c={c} w={56} h={12} onPage />
+          <Bone c={c} w="100%" h={14} mt={12} onPage />
+          <Bone c={c} w="100%" h={14} mt={10} onPage />
+          <Bone c={c} w="90%" h={14} mt={10} onPage />
+          <Bone c={c} w="55%" h={14} mt={10} onPage />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/** 선수 목록·탭 첫 화면: 페이지 제목, 한 줄 설명, 선수 카드 두 장 */
+function ListShape({ c }: { c: Colors }) {
+  return (
+    <>
+      <View style={styles.pageTitle}>
+        <Bone c={c} w={72} h={30} r={8} onPage />
+        <Bone c={c} w={150} h={14} mt={16} onPage />
+      </View>
+      {[0, 1].map((i) => (
+        <View key={i} style={[styles.card, styles.cardPad, { backgroundColor: c.surface, marginTop: i === 0 ? 20 : 10 }]}>
+          <View style={[styles.row, { alignItems: "center", gap: 14 }]}>
+            <Bone c={c} w={56} h={56} r={28} />
+            <View>
+              <Bone c={c} w={80} h={22} r={8} />
+              <Bone c={c} w={120} h={12} mt={10} />
+            </View>
+          </View>
+          <Pills c={c} widths={[64, 96, 56, 60]} mt={16} />
+          <View style={[styles.divider, { backgroundColor: c.line }]} />
+          <View style={styles.row}>
+            {[0, 1, 2].map((k) => (
+              <View key={k} style={styles.flex}>
+                <Bone c={c} w={30} h={12} />
+                <Bone c={c} w={56} h={24} mt={10} r={8} />
+              </View>
+            ))}
+          </View>
+        </View>
+      ))}
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  // 웹 SiteHeader: 높이 56 + 아래 1px 선, 좌우 16, 사이 12
+  header: {
+    height: 57,
+    borderBottomWidth: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    gap: 12,
+  },
+  // 웹 AppBackButton: 누르는 자리 44, 화살표가 머리글 왼쪽 여백 선에 오게 왼쪽으로 당긴다
+  back: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    marginLeft: -12,
+    marginRight: -12,
+  },
+  // '<' 화살표(웹 SVG의 M15 5 L8 12 L15 19, 굵기 2.25). 왼쪽·아래 테두리만 있는 네모를 45도 돌려 그린다
+  chevron: {
+    position: "absolute",
+    width: 12.15,
+    height: 12.15,
+    left: 25 - 12.15 / 2,
+    top: 22 - 12.15 / 2,
+    borderLeftWidth: 2.25,
+    borderBottomWidth: 2.25,
+    borderRadius: 1,
+    transform: [{ rotate: "45deg" }],
+  },
+  logo: { flexDirection: "row", alignItems: "center", gap: 7 },
+  logoBox: { width: 26, height: 26, borderRadius: 8, alignItems: "center", justifyContent: "center" },
+  logoK: { color: "#ffffff", fontSize: 14, fontWeight: "800" },
+  logoText: { fontSize: 18, fontWeight: "800", letterSpacing: -0.54 },
+  // 웹 main: 좌우 12, 위 16
+  body: { paddingHorizontal: 12, paddingTop: 16 },
+  card: { borderRadius: 16 },
+  cardPad: { padding: 16 },
+  row: { flexDirection: "row", gap: 8 },
+  flex: { flex: 1 },
+  heroBody: { paddingHorizontal: 16, paddingBottom: 20 },
+  avatar: { width: 94, height: 94, borderRadius: 47, marginTop: -44, borderWidth: 4 },
+  sectionTitle: { marginTop: 28, marginBottom: 14, paddingHorizontal: 4 },
+  statCard: { flex: 1, height: 84, padding: 16 },
+  summary: { marginTop: 18, borderRadius: 12, padding: 16 },
+  pageTitle: { paddingHorizontal: 4 },
+  divider: { height: 1, marginVertical: 16 },
+});

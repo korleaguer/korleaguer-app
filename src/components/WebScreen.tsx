@@ -3,11 +3,12 @@
 import { router, useFocusEffect, useNavigation } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, AppState, BackHandler, Linking, Platform, StyleSheet, View } from "react-native";
+import { AppState, BackHandler, Linking, Platform, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import type { ShouldStartLoadRequest } from "react-native-webview/lib/WebViewTypes";
 
+import LoadingSkeleton, { skeletonKindOf } from "@/components/LoadingSkeleton";
 import OfflineNotice from "@/components/OfflineNotice";
 import { APP_BOOT_SCRIPT, APP_USER_AGENT, appEventScript, isOwnSite, parseWebMessage, webUrl } from "@/lib/site";
 import { hideSplash } from "@/lib/splash";
@@ -64,7 +65,7 @@ export default function WebScreen({ tab, path, isRoot = false }: Props) {
   const active = useRef(false);
   // 처음 보일 때 웹뷰를 만든다. 앱을 켜자마자 세 탭이 한꺼번에 웹을 불러오지 않게.
   const [started, setStarted] = useState(false);
-  // 첫 화면의 글과 틀이 준비됐나. 준비 전에는 웹 바탕색 위에 로딩 표시를 덮는다.
+  // 첫 화면의 글과 틀이 준비됐나. 준비 전에는 그 화면 모양의 회색 뼈대(LoadingSkeleton)를 덮는다.
   // react-native-webview의 startInLoadingState는 사진·로고까지 다 받은 뒤(load)에야 걷혀서,
   // 이미지 서버가 느리면 다 그려진 화면을 몇십 초씩 가린다(시뮬레이터에서 실제로 약 40초).
   const [ready, setReady] = useState(false);
@@ -152,6 +153,12 @@ export default function WebScreen({ tab, path, isRoot = false }: Props) {
     [tab],
   );
 
+  /** 이 화면을 닫는다. 아래 화면이 없으면(딥 링크로 하위 화면부터 열린 경우) 그 탭 첫 화면으로 간다 */
+  const closeScreen = useCallback(() => {
+    if (navigation.canGoBack()) navigation.goBack();
+    else router.replace(TABS[tab].root);
+  }, [navigation, tab]);
+
   const shouldStartLoad = useCallback(
     (request: ShouldStartLoadRequest) => {
       const { url } = request;
@@ -198,11 +205,7 @@ export default function WebScreen({ tab, path, isRoot = false }: Props) {
             // 글과 틀이 준비되면(APP_BOOT_SCRIPT의 ready) 바로 보여 준다
             if (message?.type === "ready") markReady();
             else if (message?.type === "open") openScreen(message.path);
-            // 아래 화면이 없으면(딥 링크로 하위 화면부터 열린 경우) 그 탭 첫 화면으로 간다
-            else if (message?.type === "back") {
-              if (navigation.canGoBack()) navigation.goBack();
-              else router.replace(TABS[tab].root);
-            }
+            else if (message?.type === "back") closeScreen();
           }}
           // ready를 보내지 못한 문서(오류 화면 등)도 다 불러오면 보여 준다
           onLoadEnd={markReady}
@@ -211,7 +214,7 @@ export default function WebScreen({ tab, path, isRoot = false }: Props) {
               onRetry={() => {
                 webview.current?.reload();
               }}
-              onBack={isRoot ? undefined : () => (navigation.canGoBack() ? navigation.goBack() : router.replace(TABS[tab].root))}
+              onBack={isRoot ? undefined : closeScreen}
             />
           )}
           // iOS: 당겨서 새로고침, 아래 탭 막대만큼 자동 여백.
@@ -231,18 +234,20 @@ export default function WebScreen({ tab, path, isRoot = false }: Props) {
           webviewDebuggingEnabled={__DEV__}
         />
       ) : null}
-      {!ready && (
-        <View style={[StyleSheet.absoluteFill, styles.center, { top: insets.top, backgroundColor: colors.background }]}>
-          <ActivityIndicator color={colors.muted} />
-        </View>
-      )}
+      {/* 웹이 준비될 때까지 그 화면 모양의 회색 뼈대를 덮고, 준비되면 짧게 걷는다(토스처럼 빈 화면 대신 틀부터) */}
+      <LoadingSkeleton
+        kind={skeletonKindOf(path)}
+        colors={colors}
+        done={ready}
+        top={insets.top}
+        onBack={isRoot ? undefined : closeScreen}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  center: { alignItems: "center", justifyContent: "center" },
   statusBar: { position: "absolute", top: 0, left: 0, right: 0 },
   transparent: { backgroundColor: "transparent" },
 });

@@ -1,4 +1,4 @@
-// 앱의 뼈대: 아래 네이티브 탭 3개. 탭 안 화면은 웹(WebTab)이다.
+// 앱의 뼈대: 아래 네이티브 탭 3개. 탭마다 화면 쌓기(TabStack)가 있고, 화면 하나하나는 웹(WebScreen)이다.
 import { NativeTabs } from "expo-router/native-tabs";
 import { StatusBar } from "expo-status-bar";
 import { Platform } from "react-native";
@@ -26,16 +26,16 @@ export default function RootLayout() {
         iconColor={{ default: colors.muted, selected: colors.accentInk }}
         labelStyle={{ default: { color: colors.muted }, selected: { color: colors.accentInk, fontWeight: "600" } }}
       >
-        <NativeTabs.Trigger name="index">
+        <NativeTabs.Trigger name="(home)">
           <NativeTabs.Trigger.Label>홈</NativeTabs.Trigger.Label>
           {/* 홈 = 오늘의 경기·시즌 1위. 집 대신 야구공으로 이 앱다운 첫 탭 */}
           <NativeTabs.Trigger.Icon sf="baseball.fill" md="sports_baseball" />
         </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="players">
+        <NativeTabs.Trigger name="(players)">
           <NativeTabs.Trigger.Label>선수</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon sf="person.2.fill" md="group" />
         </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="my">
+        <NativeTabs.Trigger name="(my)">
           <NativeTabs.Trigger.Label>내 선수</NativeTabs.Trigger.Label>
           {/* 웹의 '내 선수' 별 버튼과 같은 모양 */}
           <NativeTabs.Trigger.Icon sf="star.fill" md="star" />

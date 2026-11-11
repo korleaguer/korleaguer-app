@@ -189,7 +189,11 @@ export default function WebScreen({ tab, path, isRoot = false }: Props) {
             // 글과 틀이 준비되면(APP_BOOT_SCRIPT의 ready) 바로 보여 준다
             if (message?.type === "ready") markReady();
             else if (message?.type === "open") openScreen(message.path);
-            else if (message?.type === "back" && navigation.canGoBack()) navigation.goBack();
+            // 아래 화면이 없으면(딥 링크로 하위 화면부터 열린 경우) 그 탭 첫 화면으로 간다
+            else if (message?.type === "back") {
+              if (navigation.canGoBack()) navigation.goBack();
+              else router.replace(TABS[tab].root);
+            }
           }}
           // ready를 보내지 못한 문서(오류 화면 등)도 다 불러오면 보여 준다
           onLoadEnd={markReady}
@@ -198,7 +202,7 @@ export default function WebScreen({ tab, path, isRoot = false }: Props) {
               onRetry={() => {
                 webview.current?.reload();
               }}
-              onBack={isRoot ? undefined : () => navigation.goBack()}
+              onBack={isRoot ? undefined : () => (navigation.canGoBack() ? navigation.goBack() : router.replace(TABS[tab].root))}
             />
           )}
           // iOS: 당겨서 새로고침, 아래 탭 막대만큼 자동 여백.

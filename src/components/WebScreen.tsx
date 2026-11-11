@@ -165,14 +165,18 @@ export default function WebScreen({ tab, path, isRoot = false }: Props) {
   );
 
   return (
-    // 위쪽 상태 막대(시계·배터리) 자리는 웹 머리글과 같은 색으로 칠해 이어 보이게 한다.
-    <View style={[styles.fill, { paddingTop: insets.top, backgroundColor: colors.surface }]}>
+    // 웹 뒤 바탕은 앱이 웹 바탕색으로 칠한다. 웹뷰는 투명하게 두어서, 웹이 아직(또는 다시) 그려지지 않은 순간에도
+    // 흰색 대신 이 색이 보인다(어두운 모드에서 밀어 돌아갈 때 아래 화면이 잠깐 하얗게 비치던 것).
+    <View style={[styles.fill, { paddingTop: insets.top, backgroundColor: colors.background }]}>
+      {/* 위쪽 상태 막대(시계·배터리) 자리는 웹 머리글과 같은 색으로 칠해 이어 보이게 한다 */}
+      <View style={[styles.statusBar, { height: insets.top, backgroundColor: colors.surface }]} />
       {started ? (
         <WebView<object>
           key={generation}
           ref={webview}
           source={{ uri: webUrl(path) }}
-          style={{ backgroundColor: colors.background }}
+          // 불투명 웹뷰는 그림이 없는 동안 흰색을 내보인다. 투명하게 두고 뒤의 앱 바탕색이 비치게 한다
+          style={styles.transparent}
           applicationNameForUserAgent={APP_USER_AGENT}
           injectedJavaScriptBeforeContentLoaded={APP_BOOT_SCRIPT}
           onShouldStartLoadWithRequest={shouldStartLoad}
@@ -239,4 +243,6 @@ export default function WebScreen({ tab, path, isRoot = false }: Props) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   center: { alignItems: "center", justifyContent: "center" },
+  statusBar: { position: "absolute", top: 0, left: 0, right: 0 },
+  transparent: { backgroundColor: "transparent" },
 });

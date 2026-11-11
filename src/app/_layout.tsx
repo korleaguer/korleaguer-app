@@ -1,6 +1,8 @@
 // 앱의 뼈대: 아래 네이티브 탭 3개. 탭마다 화면 쌓기(TabStack)가 있고, 화면 하나하나는 웹(WebScreen)이다.
 import { NativeTabs } from "expo-router/native-tabs";
 import { StatusBar } from "expo-status-bar";
+import * as SystemUI from "expo-system-ui";
+import { useEffect } from "react";
 import { Platform } from "react-native";
 
 import { keepSplash } from "@/lib/splash";
@@ -10,6 +12,10 @@ keepSplash();
 
 export default function RootLayout() {
   const colors = useColors();
+  // 앱 맨 뒤(창) 바탕도 웹 바탕색으로. 기본은 흰색이라, 화면을 밀거나 바꾸는 순간 틈으로 비칠 수 있다.
+  useEffect(() => {
+    void SystemUI.setBackgroundColorAsync(colors.background).catch(() => {});
+  }, [colors.background]);
   return (
     <>
       <StatusBar style="auto" />

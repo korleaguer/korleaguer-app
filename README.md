@@ -84,7 +84,7 @@ CI(`.github/workflows/ci.yml`)가 PR마다 위 네 가지를 돌린다. 앱 파�
 
 앱이 웹에 알려 주는 것(웹 쪽 처리는 korleaguer-web `src/components/AppBridge.tsx`, `globals.css`의 `in-app:`):
 
-- 문서를 그리기 전에 `<html data-app="ios|android">`를 붙이고 `window.KORLeaguerApp = { platform, version, features }`를 둔다. 글과 틀이 준비되면(DOMContentLoaded) 앱에 `{"type":"ready"}`를 보낸다(웹 수정 없이 앱 스크립트가 보낸다). 웹은 이 표시로 위쪽 메뉴를 숨기고, 누름 번쩍임·길게 누르기 메뉴·글자 선택을 끈다.
+- 문서를 그리기 전에 `<html data-app="ios|android">`를 붙이고 `window.KORLeaguerApp = { platform, version, features }`를 둔다. 글과 틀이 준비되고(DOMContentLoaded) 화면에 한 번 그려지면(그리기 차례 두 번, 늦어도 0.5초) 앱에 `{"type":"ready"}`를 보낸다(웹 수정 없이 앱 스크립트가 보낸다). 앱은 이때 시작 화면과 회색 뼈대를 걷는다. 웹은 이 표시로 위쪽 메뉴를 숨기고, 누름 번쩍임·길게 누르기 메뉴·글자 선택을 끈다.
 - `features`는 이 앱이 할 수 있는 일이다. 0.2.0부터 `["stack"]`(화면을 네이티브로 쌓는다). 0.1.x에는 없으므로 웹은 값이 없으면 옛 동작을 지킨다.
 - 링크: 같은 사이트의 다른 화면으로 가는 `<a>`를 누르면 앱 스크립트가 React보다 먼저(window capture 단계) 받아 앱에 `{"type":"open","path"}`를 보내고, 앱이 새 화면을 쌓는다. 웹 수정은 필요 없다.
 - 웹 → 앱 메시지 `{"type":"back"}`: 웹 머리글의 '뒤로'(korleaguer-web `AppBackButton`)가 `features`에 `stack`이 있을 때 보낸다. 앱은 이 화면을 닫는다.

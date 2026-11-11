@@ -198,6 +198,7 @@ export default function WebScreen({ tab, path, isRoot = false }: Props) {
               onRetry={() => {
                 webview.current?.reload();
               }}
+              onBack={isRoot ? undefined : () => navigation.goBack()}
             />
           )}
           // iOS: 당겨서 새로고침, 아래 탭 막대만큼 자동 여백.

@@ -138,8 +138,13 @@ export default function WebScreen({ tab, path, isRoot = false }: Props) {
    * 같은 사이트의 다른 화면을 연다. 탭 첫 화면 주소면 그 탭으로 가고(쌓지 않는다),
    * 아니면 이 탭에 새 화면으로 쌓는다(오른쪽에서 밀려 들어온다).
    */
+  const lastOpenAt = useRef(0);
   const openScreen = useCallback(
     (target: string) => {
+      // 링크를 빠르게 두 번 누르면 같은 화면이 두 장 쌓이지 않게, 밀려 들어오는 동안(0.6초) 온 요청은 버린다
+      const now = Date.now();
+      if (now - lastOpenAt.current < 600) return;
+      lastOpenAt.current = now;
       const rootTab = tabOfRoot(target.split(/[?#]/)[0]);
       if (rootTab) router.navigate(TABS[rootTab].root);
       else router.push({ pathname: TABS[tab].sub, params: { path: target, id: String(nextScreenId++) } });

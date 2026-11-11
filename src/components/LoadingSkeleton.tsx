@@ -32,9 +32,11 @@ interface Props {
   top: number;
   /** 하위 화면이면 머리글에 '뒤로'를 그린다. 웹이 늦어도 바로 돌아갈 수 있다 */
   onBack?: () => void;
+  /** 깜빡일까. 아직 한 번도 안 보인 탭(앱을 켤 때 함께 만들어지는 다른 탭)은 깜빡이지 않는다 */
+  animate: boolean;
 }
 
-export default function LoadingSkeleton({ kind, colors, done, top, onBack }: Props) {
+export default function LoadingSkeleton({ kind, colors, done, top, onBack, animate }: Props) {
   // 애니메이션 값은 화면이 있는 동안 하나만 만든다(렌더 중에 ref를 읽지 않도록 useState로)
   const [fade] = useState(() => new Animated.Value(1));
   const [pulse] = useState(() => new Animated.Value(1));
@@ -42,6 +44,7 @@ export default function LoadingSkeleton({ kind, colors, done, top, onBack }: Pro
 
   // 회색 상자가 은은하게 깜빡인다(웹 LoadingBlock의 animate-pulse처럼). 기기의 '동작 줄이기'가 켜져 있으면 가만히 둔다
   useEffect(() => {
+    if (!animate || done) return;
     let loop: Animated.CompositeAnimation | null = null;
     let cancelled = false;
     void AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
@@ -58,7 +61,7 @@ export default function LoadingSkeleton({ kind, colors, done, top, onBack }: Pro
       cancelled = true;
       loop?.stop();
     };
-  }, [pulse]);
+  }, [pulse, animate, done]);
 
   useEffect(() => {
     if (!done) return;

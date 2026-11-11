@@ -241,6 +241,7 @@ export default function WebScreen({ tab, path, isRoot = false }: Props) {
         done={ready}
         top={insets.top}
         onBack={isRoot ? undefined : closeScreen}
+        animate={started}
       />
     </View>
   );

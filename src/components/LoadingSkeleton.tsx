@@ -3,9 +3,12 @@
 // 웹이 준비되면 짧게 사라지고, 그 자리에 같은 모양의 웹 머리글이 이어서 보인다.
 // 크기·여백은 웹(korleaguer-web)의 SiteHeader(높이 56, 좌우 16), main(좌우 12, 위 16), 카드(모서리 16)를 따른다.
 import { useEffect, useState } from "react";
-import { AccessibilityInfo, Animated, Pressable, StyleSheet, Text, View, type DimensionValue } from "react-native";
+import { AccessibilityInfo, Animated, Image, Pressable, StyleSheet, Text, View, type DimensionValue } from "react-native";
 
 import type { Colors } from "@/lib/theme";
+
+// 그림 파일은 require로 불러온다(이미지 타입 선언 파일 expo-env.d.ts는 저장소에 없어서 import는 타입 검사가 못 찾는다)
+const LOGO_MARK = require("../../assets/images/logo-mark.png");
 
 /** 뼈대 모양: 선수 화면, 기사 화면, 그 밖(선수 목록·탭 첫 화면) */
 export type SkeletonKind = "player" | "article" | "list";
@@ -88,9 +91,8 @@ export default function LoadingSkeleton({ kind, colors, done, top, onBack, anima
           </Pressable>
         ) : null}
         <View style={styles.logo}>
-          <View style={[styles.logoBox, { backgroundColor: colors.accentFill }]}>
-            <Text style={styles.logoK}>K</Text>
-          </View>
+          {/* 웹 머리글의 로고 상자(혜성 공)와 같은 그림. scripts/brand-assets.mjs가 만든다 */}
+          <Image source={LOGO_MARK} style={styles.logoBox} accessibilityIgnoresInvertColors />
           <Text style={[styles.logoText, { color: colors.foreground }]}>KOR Leaguer</Text>
         </View>
       </View>
@@ -260,8 +262,7 @@ const styles = StyleSheet.create({
     transform: [{ rotate: "45deg" }],
   },
   logo: { flexDirection: "row", alignItems: "center", gap: 7 },
-  logoBox: { width: 26, height: 26, borderRadius: 8, alignItems: "center", justifyContent: "center" },
-  logoK: { color: "#ffffff", fontSize: 14, fontWeight: "800" },
+  logoBox: { width: 26, height: 26 },
   logoText: { fontSize: 18, fontWeight: "800", letterSpacing: -0.54 },
   // 웹 main: 좌우 12, 위 16
   body: { paddingHorizontal: 12, paddingTop: 16 },

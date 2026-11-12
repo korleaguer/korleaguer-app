@@ -79,6 +79,7 @@ CI(`.github/workflows/ci.yml`)가 PR마다 위 네 가지를 돌린다. 앱 파�
 - iOS: 당겨서 새로고침(화면마다), 왼쪽 끝에서 밀어 쌓인 화면 닫기(첫 화면에서는 웹 안 기록 뒤로), iOS 26의 유리 탭 막대. 안드로이드: 뒤로 버튼이 그 화면 웹 안 기록을 먼저 되돌리고, 없으면 쌓인 화면을 닫는다.
 - 화면 확대(두 손가락)는 막는다. 앱처럼 보이게 하려는 것이다.
 - 다크 모드는 기기 설정을 따른다(웹도 같이 바뀐다).
+- 공유(토스처럼): 웹 머리글 오른쪽 공유 버튼 → 기기 공유 창. 받는 쪽에는 웹이 그린 미리보기 카드(선수 사진·기록, 기사 제목)가 붙는다.
 - 손끝 진동(토스처럼): 아래 탭을 누르면 고르기 틱. 웹이 요청하면 내 선수 넣기(성공·꽉 차서 실패), 빼기·잡기(톡), 순서 한 칸 옮기기·사진·경기 막대 고르기(틱). 기기 설정에서 시스템 햅틱을 끄면 울리지 않는다. 시뮬레이터에는 진동이 없다.
 
 ## 웹과의 약속
@@ -86,11 +87,12 @@ CI(`.github/workflows/ci.yml`)가 PR마다 위 네 가지를 돌린다. 앱 파�
 앱이 웹에 알려 주는 것(웹 쪽 처리는 korleaguer-web `src/components/AppBridge.tsx`, `globals.css`의 `in-app:`):
 
 - 문서를 그리기 전에 `<html data-app="ios|android">`를 붙이고 `window.KORLeaguerApp = { platform, version, features }`를 둔다. 글과 틀이 준비되고(DOMContentLoaded) 화면에 한 번 그려지면(그리기 차례 두 번, 늦어도 0.5초) 앱에 `{"type":"ready"}`를 보낸다(웹 수정 없이 앱 스크립트가 보낸다). 앱은 이때 시작 화면과 회색 뼈대를 걷는다. 웹은 이 표시로 위쪽 메뉴를 숨기고, 누름 번쩍임·길게 누르기 메뉴·글자 선택을 끈다.
-- `features`는 이 앱이 할 수 있는 일이다. `"stack"`(화면을 네이티브로 쌓는다, 0.2.0~), `"haptic"`(손끝 진동, #14~). 0.1.x에는 없으므로 웹은 값이 없으면 옛 동작을 지킨다.
+- `features`는 이 앱이 할 수 있는 일이다. `"stack"`(화면을 네이티브로 쌓는다, 0.2.0~), `"haptic"`(손끝 진동, #14~), `"share"`(기기 공유 창, #18~). 0.1.x에는 없으므로 웹은 값이 없으면 옛 동작을 지킨다.
 - 링크: 같은 사이트의 다른 화면으로 가는 `<a>`를 누르면 앱 스크립트가 React보다 먼저(window capture 단계) 받아 앱에 `{"type":"open","path"}`를 보내고, 앱이 새 화면을 쌓는다. 웹 수정은 필요 없다.
 - 웹 → 앱 메시지 `{"type":"back"}`: 웹 머리글의 '뒤로'(korleaguer-web `AppBackButton`)가 `features`에 `stack`이 있을 때 보낸다. 앱은 이 화면을 닫는다.
 - 웹 → 앱 메시지 `{"type":"haptic","style":"tap"|"select"|"success"|"error"}`: 웹(korleaguer-web `src/lib/app.ts`)이 `features`에 `haptic`이 있을 때 보낸다. 앱이 손끝 진동을 울린다(tap 가벼운 톡, select 고르기 틱, success·error 성공·실패). 모르는 style은 무시한다.
-- User-Agent 끝에 `KORLeaguerApp/<버전> (<ios|android>; <기능>…)`를 붙인다. 예: `KORLeaguerApp/0.2.0 (ios; stack; haptic)`.
+- 웹 → 앱 메시지 `{"type":"share","url","title"}`: 웹 머리글의 공유 버튼(korleaguer-web `ShareButton`)이 `features`에 `share`가 있을 때 보낸다. 앱은 우리 사이트 주소일 때만 기기 공유 창을 연다(링크 하나만 넘겨 카톡 등이 미리보기 카드를 붙이게).
+- User-Agent 끝에 `KORLeaguerApp/<버전> (<ios|android>; <기능>…)`를 붙인다. 예: `KORLeaguerApp/0.2.0 (ios; stack; haptic; share)`.
 - 이벤트: `window`에 `korleaguer:app` CustomEvent를 보낸다. `detail`은 `{ type: "focus" }`(탭이나 앱에 돌아옴) 또는 `{ type: "tab-root", path }`(지금 탭을 다시 누름).
 - 이 약속은 `src/lib/site.ts` 한 곳에 있다. 바꾸면 웹도 함께 바꾼다.
 

@@ -3,7 +3,7 @@
 import { router, useFocusEffect, useNavigation } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, BackHandler, Linking, Platform, StyleSheet, View } from "react-native";
+import { AppState, BackHandler, Linking, Platform, Share, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import type { ShouldStartLoadRequest } from "react-native-webview/lib/WebViewTypes";
@@ -41,6 +41,15 @@ function openOutside(url: string, toolbarColor: string): void {
   } else {
     void Linking.openURL(url).catch(() => {});
   }
+}
+
+/**
+ * 기기 공유 창(iOS 공유 시트, 안드로이드 공유)을 연다. 링크 하나만 넘긴다: 카톡 등이 그 링크의 미리보기 카드
+ * (웹 opengraph-image: 사진·이름·기록)를 붙이므로, 글을 함께 넘기면 같은 내용이 두 번 보인다.
+ * 안드로이드는 url을 쓰지 않아 message로 넘긴다.
+ */
+function shareLink(url: string): void {
+  void Share.share(Platform.OS === "ios" ? { url } : { message: url }).catch(() => {});
 }
 
 /** 쌓는 화면마다 붙이는 번호(TabStack의 getId). 같은 선수 화면도 따로 쌓인다 */
@@ -208,6 +217,7 @@ export default function WebScreen({ tab, path, isRoot = false }: Props) {
             else if (message?.type === "open") openScreen(message.path);
             else if (message?.type === "back") closeScreen();
             else if (message?.type === "haptic") haptic(message.style);
+            else if (message?.type === "share") shareLink(message.url);
           }}
           // ready를 보내지 못한 문서(오류 화면 등)도 다 불러오면 보여 준다
           onLoadEnd={markReady}

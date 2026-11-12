@@ -1,12 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <!-- KOR Leaguer 로고: 파란 바탕에 쏘아 올린 공(혜성 공). 꼬리는 공에서 왼쪽 아래로 흰색 → 투명 -->
+  <!-- KOR Leaguer 로고 '혜성 공'(11-12 A1): 파랑 그러데이션 바탕에 쏘아 올린 큰 흰 공, 위쪽이 부푼 휜 꼬리(흰색 → 투명). 웹 src/lib/logo.ts와 같은 모양 -->
   <defs>
-    <linearGradient id="tail" x1="62" y1="38" x2="22" y2="78" gradientUnits="userSpaceOnUse">
+    <linearGradient id="bg" x1="0" y1="0" x2="100" y2="100" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4d8bff"/>
+      <stop offset="1" stop-color="#1c46d6"/>
+    </linearGradient>
+    <linearGradient id="tail" x1="62" y1="38" x2="18" y2="84" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#fff" stop-opacity=".95"/>
       <stop offset="1" stop-color="#fff" stop-opacity="0"/>
     </linearGradient>
   </defs>
-  <rect width="100" height="100" fill="#2563eb"/>
-  <path d="M51.4 27.4L20 80L72.6 48.6Z" fill="url(#tail)"/>
-  <circle cx="62" cy="38" r="15" fill="#fff"/>
+  <rect width="100" height="100" fill="url(#bg)"/>
+  <path d="M48 26.6Q25.5 50.1 16 86Q42.7 66.5 74 51.4Z" fill="url(#tail)"/>
+  <circle cx="61" cy="39" r="18" fill="#fff"/>
 </svg>

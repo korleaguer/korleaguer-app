@@ -1,16 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <!-- KOR Leaguer 로고 '혜성 공'(11-12 A1): 파랑 그러데이션 바탕에 쏘아 올린 큰 흰 공, 위쪽이 부푼 휜 꼬리(흰색 → 투명). 웹 src/lib/logo.ts와 같은 모양 -->
+  <!-- KOR Leaguer 로고 '만루'(11-12): 남색 상자에 1·2·3루가 모두 켜진 중계 화면 주자 표시. 웹 src/lib/logo.ts와 같은 모양.
+       scripts/brand-assets.mjs가 id="ground"(바탕)와 id="art"(베이스)를 나눠 안드로이드 바탕·앞면 그림을 만든다 -->
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="100" y2="100" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#4d8bff"/>
-      <stop offset="1" stop-color="#1c46d6"/>
+      <stop offset="0" stop-color="#16306e"/>
+      <stop offset="1" stop-color="#060d22"/>
     </linearGradient>
-    <linearGradient id="tail" x1="62" y1="38" x2="18" y2="84" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#fff" stop-opacity=".95"/>
-      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
-    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3.2"/></filter>
   </defs>
-  <rect width="100" height="100" fill="url(#bg)"/>
-  <path d="M48 26.6Q25.5 50.1 16 86Q42.7 66.5 74 51.4Z" fill="url(#tail)"/>
-  <circle cx="61" cy="39" r="18" fill="#fff"/>
+  <rect id="ground" width="100" height="100" fill="url(#bg)"/>
+  <g id="art">
+    <g filter="url(#glow)" opacity=".55">
+    <rect x="40.5" y="32.26" width="19" height="19" rx="2.28" transform="rotate(45 50 41.76)" fill="#7fb0ff"/>
+    <rect x="55.74" y="47.5" width="19" height="19" rx="2.28" transform="rotate(45 65.24 57)" fill="#7fb0ff"/>
+    <rect x="25.26" y="47.5" width="19" height="19" rx="2.28" transform="rotate(45 34.76 57)" fill="#7fb0ff"/>
+    </g>
+    <rect x="40.5" y="32.26" width="19" height="19" rx="2.28" transform="rotate(45 50 41.76)" fill="#fff"/>
+    <rect x="55.74" y="47.5" width="19" height="19" rx="2.28" transform="rotate(45 65.24 57)" fill="#fff"/>
+    <rect x="25.26" y="47.5" width="19" height="19" rx="2.28" transform="rotate(45 34.76 57)" fill="#fff"/>
+  </g>
 </svg>

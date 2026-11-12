@@ -14,7 +14,7 @@ const sharp = req("sharp");
 const React = req("react");
 const { ImageResponse } = req("next/dist/compiled/@vercel/og/index.node.js");
 
-const BLUE = "#060d22"; // 투명 없애기용 바탕(그림이 꽉 차서 실제로는 보이지 않는다)
+const BLUE = "#1d4ed8"; // 투명 없애기용 바탕(그림이 꽉 차서 실제로는 보이지 않는다)
 const markSvg = await readFile(join(APP, "assets/brand/mark.svg"), "utf8");
 // 원본에서 id="ground"(바탕)를 뺀 그림만(안드로이드 앞면용)과, id="art"(그림)를 뺀 바탕만(안드로이드 바탕용)
 const markArt = markSvg.replace(/<rect id="ground"[^>]*\/>\s*/, "");

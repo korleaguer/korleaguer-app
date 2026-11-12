@@ -3,7 +3,7 @@
 import { router, useFocusEffect, useNavigation } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, BackHandler, Linking, Platform, Share, StyleSheet, View } from "react-native";
+import { AppState, BackHandler, Linking, Platform, Share, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import type { ShouldStartLoadRequest } from "react-native-webview/lib/WebViewTypes";
@@ -11,7 +11,15 @@ import type { ShouldStartLoadRequest } from "react-native-webview/lib/WebViewTyp
 import LoadingSkeleton, { skeletonKindOf } from "@/components/LoadingSkeleton";
 import OfflineNotice from "@/components/OfflineNotice";
 import { haptic } from "@/lib/haptics";
-import { APP_BOOT_SCRIPT, APP_USER_AGENT, appEventScript, isOwnSite, parseWebMessage, webUrl } from "@/lib/site";
+import {
+  APP_USER_AGENT,
+  appBootScript,
+  appEventScript,
+  fontScaleScript,
+  isOwnSite,
+  parseWebMessage,
+  webUrl,
+} from "@/lib/site";
 import { hideSplash } from "@/lib/splash";
 import { TABS, tabOfRoot, type TabId } from "@/lib/tabs";
 import { useColors } from "@/lib/theme";
@@ -83,6 +91,16 @@ export default function WebScreen({ tab, path, isRoot = false }: Props) {
     setReady(true);
     hideSplash();
   }, []);
+  // 기기 글자 크기 배율(아이폰 '더 큰 텍스트'). 웹뷰는 이 설정을 저절로 따르지 않아서 웹에 알려 준다.
+  // 문서 시작 스크립트에는 처음 값을 넣고(바뀌어도 스크립트를 바꾸지 않아 웹뷰를 다시 만들지 않는다), 바뀌면 따로 알린다.
+  const { fontScale } = useWindowDimensions();
+  const [bootScript] = useState(() => appBootScript(fontScale));
+  // 지금 배율. 웹이 다시 불러와지면(새로고침) 시작 스크립트의 처음 값으로 돌아가서, 준비될 때마다 이 값을 다시 넣는다
+  const fontScaleNow = useRef(fontScale);
+  useEffect(() => {
+    fontScaleNow.current = fontScale;
+    webview.current?.injectJavaScript(fontScaleScript(fontScale));
+  }, [fontScale]);
   // 이 값을 바꾸면 웹뷰를 새로 만든다(안드로이드에서 웹 화면을 그리던 프로세스가 죽었을 때)
   const [generation, setGeneration] = useState(0);
 
@@ -195,7 +213,7 @@ export default function WebScreen({ tab, path, isRoot = false }: Props) {
           // 불투명 웹뷰는 그림이 없는 동안 흰색을 내보인다. 투명하게 두고 뒤의 앱 바탕색이 비치게 한다
           style={styles.transparent}
           applicationNameForUserAgent={APP_USER_AGENT}
-          injectedJavaScriptBeforeContentLoaded={APP_BOOT_SCRIPT}
+          injectedJavaScriptBeforeContentLoaded={bootScript}
           onShouldStartLoadWithRequest={shouldStartLoad}
           // 새 창으로 여는 링크(target="_blank", window.open). 우리 웹이면 새 화면으로 쌓는다.
           onOpenWindow={({ nativeEvent }) => {
@@ -212,8 +230,11 @@ export default function WebScreen({ tab, path, isRoot = false }: Props) {
           }}
           onMessage={({ nativeEvent }) => {
             const message = parseWebMessage(nativeEvent.data);
-            // 글과 틀이 준비되면(APP_BOOT_SCRIPT의 ready) 바로 보여 준다
-            if (message?.type === "ready") markReady();
+            // 글과 틀이 준비되면(appBootScript의 ready) 바로 보여 준다
+            if (message?.type === "ready") {
+              markReady();
+              webview.current?.injectJavaScript(fontScaleScript(fontScaleNow.current));
+            }
             else if (message?.type === "open") openScreen(message.path);
             else if (message?.type === "back") closeScreen();
             else if (message?.type === "haptic") haptic(message.style);

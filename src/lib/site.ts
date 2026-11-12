@@ -62,15 +62,19 @@ const APP_EVENT = "korleaguer:app";
  *   React(Next.js 링크)보다 먼저 받도록 window의 capture 단계에서 듣고, 가로챈 클릭은 웹으로 내려보내지 않는다.
  * - 화면 확대(두 손가락 벌리기) 막기: 앱처럼 보이게. 웹 자체의 viewport 설정은 그대로 둔다.
  * - 문서의 글과 틀이 준비되고(DOMContentLoaded) 화면에 한 번 그려지면 앱에 {type:"ready"}를 보낸다(WebMessage).
+ * - 기기 글자 크기 배율을 <html>의 CSS 변수 --app-font-scale로 넣는다(웹 globals.css가 앱 안 글자 크기에 쓴다).
+ *   앱이 켜져 있는 동안 설정이 바뀌면 fontScaleScript로 다시 넣는다.
  * 마지막 `true;`는 react-native-webview가 요구하는 값(없으면 iOS에서 경고).
  */
-export const APP_BOOT_SCRIPT = `(function () {
+export function appBootScript(fontScale: number): string {
+  return `(function () {
   var platform = ${JSON.stringify(Platform.OS)};
   window.KORLeaguerApp = { platform: platform, version: ${JSON.stringify(appVersion)}, features: ${JSON.stringify(APP_FEATURES)} };
   function mark() {
     var root = document.documentElement;
     if (!root) return false;
     root.setAttribute("data-app", platform);
+    root.style.setProperty("--app-font-scale", ${JSON.stringify(String(appFontScale(fontScale)))});
     return true;
   }
   if (!mark()) {
@@ -109,6 +113,21 @@ export const APP_BOOT_SCRIPT = `(function () {
   });
 })();
 true;`;
+}
+
+/**
+ * 기기 글자 크기 설정(아이폰 '더 큰 텍스트', 안드로이드 글꼴 크기)의 배율을 웹에 쓸 값으로.
+ * 기본은 1. 너무 크면 화면이 깨져서 1.5배까지(375pt 폭 아이폰에서도 머리글·카드가 넘치지 않는 한도), 너무 작으면 읽기 어려워 0.85배까지만 따른다.
+ */
+export function appFontScale(fontScale: number): number {
+  const clamped = Math.min(1.5, Math.max(0.85, Number.isFinite(fontScale) ? fontScale : 1));
+  return Math.round(clamped * 100) / 100;
+}
+
+/** 앱이 켜져 있는 동안 글자 크기 설정이 바뀌었을 때 웹에 다시 알리는 스크립트 */
+export function fontScaleScript(fontScale: number): string {
+  return `document.documentElement.style.setProperty("--app-font-scale", ${JSON.stringify(String(appFontScale(fontScale)))});true;`;
+}
 
 export type AppEvent =
   /** 다른 탭이나 다른 앱에 갔다가 이 탭으로 돌아왔다 → 웹이 최신 데이터로 다시 그린다 */
@@ -118,9 +137,9 @@ export type AppEvent =
 
 /** 웹뷰 안 스크립트가 앱으로 보내는 메시지(window.ReactNativeWebView.postMessage, JSON 문자열) */
 export type WebMessage =
-  /** 첫 화면의 글과 틀이 준비됐다(APP_BOOT_SCRIPT) */
+  /** 첫 화면의 글과 틀이 준비됐다(appBootScript) */
   | { type: "ready" }
-  /** 같은 사이트의 다른 화면 링크를 눌렀다(APP_BOOT_SCRIPT) → 새 화면으로 쌓는다 */
+  /** 같은 사이트의 다른 화면 링크를 눌렀다(appBootScript) → 새 화면으로 쌓는다 */
   | { type: "open"; path: string }
   /** 웹의 '뒤로' 버튼(korleaguer-web AppBackButton)을 눌렀다 → 이 화면을 닫는다 */
   | { type: "back" }

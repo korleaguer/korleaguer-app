@@ -59,7 +59,7 @@ const APP_EVENT = "korleaguer:app";
  *   앱이 그 화면을 새 네이티브 화면으로 밀어 넣는다. 같은 주소에서 ?·# 뒤만 바뀌는 링크(필터 등)는 웹이 그대로 처리한다.
  *   React(Next.js 링크)보다 먼저 받도록 window의 capture 단계에서 듣고, 가로챈 클릭은 웹으로 내려보내지 않는다.
  * - 화면 확대(두 손가락 벌리기) 막기: 앱처럼 보이게. 웹 자체의 viewport 설정은 그대로 둔다.
- * - 문서의 글과 틀이 준비되면(DOMContentLoaded) 앱에 {type:"ready"}를 보낸다(WebMessage).
+ * - 문서의 글과 틀이 준비되고(DOMContentLoaded) 화면에 한 번 그려지면 앱에 {type:"ready"}를 보낸다(WebMessage).
  * 마지막 `true;`는 react-native-webview가 요구하는 값(없으면 iOS에서 경고).
  */
 export const APP_BOOT_SCRIPT = `(function () {
@@ -94,7 +94,16 @@ export const APP_BOOT_SCRIPT = `(function () {
     var meta = document.querySelector('meta[name="viewport"]');
     if (meta) meta.setAttribute("content", "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no");
     // 글과 틀이 준비됐다고 앱에 알린다. 사진·로고를 다 받을 때까지(load) 기다리지 않고 바로 화면을 보여 주려고.
-    if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify({ type: "ready" }));
+    // 문서가 준비된 순간에는 아직 화면에 그려지지 않았다. 바로 알리면 앱이 회색 뼈대를 걷은 뒤 빈 화면이 잠깐 보인다.
+    // 그래서 한 번 그려진 뒤(그리기 차례 두 번)에 알린다. 그리기가 멈춰 있으면(화면이 안 보일 때) 0.5초 뒤에 알린다.
+    var sent = false;
+    function ready() {
+      if (sent || !window.ReactNativeWebView) return;
+      sent = true;
+      window.ReactNativeWebView.postMessage(JSON.stringify({ type: "ready" }));
+    }
+    requestAnimationFrame(function () { requestAnimationFrame(ready); });
+    setTimeout(ready, 500);
   });
 })();
 true;`;

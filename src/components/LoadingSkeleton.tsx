@@ -179,23 +179,19 @@ function PlayerShape({ c }: { c: Colors }) {
   );
 }
 
-/** 기사 화면: 사진, 언론사·날짜, 제목 두 줄, 요약 상자 */
+/** 기사 화면(웹 news/[id]): 한 카드 안에 제목 두 줄, 언론사·날짜, 사진, 본문 몇 줄 */
 function ArticleShape({ c }: { c: Colors }) {
   return (
-    <View style={[styles.card, { backgroundColor: c.surface, overflow: "hidden" }]}>
-      <View style={{ aspectRatio: 16 / 9, backgroundColor: c.surface2 }} />
-      <View style={styles.cardPad}>
-        <Bone c={c} w={140} h={12} />
-        <Bone c={c} w="100%" h={22} mt={12} />
-        <Bone c={c} w="68%" h={22} mt={8} />
-        <View style={[styles.summary, { backgroundColor: c.background }]}>
-          <Bone c={c} w={56} h={12} onPage />
-          <Bone c={c} w="100%" h={14} mt={12} onPage />
-          <Bone c={c} w="100%" h={14} mt={10} onPage />
-          <Bone c={c} w="90%" h={14} mt={10} onPage />
-          <Bone c={c} w="55%" h={14} mt={10} onPage />
-        </View>
-      </View>
+    <View style={[styles.card, styles.cardPad, { backgroundColor: c.surface }]}>
+      <Bone c={c} w="100%" h={20} />
+      <Bone c={c} w="72%" h={20} mt={8} />
+      <Bone c={c} w={150} h={12} mt={12} />
+      <View style={[styles.photo, { backgroundColor: c.surface2 }]} />
+      <Bone c={c} w="100%" h={16} mt={22} />
+      <Bone c={c} w="100%" h={16} mt={14} />
+      <Bone c={c} w="94%" h={16} mt={14} />
+      <Bone c={c} w="100%" h={16} mt={14} />
+      <Bone c={c} w="58%" h={16} mt={14} />
     </View>
   );
 }
@@ -277,7 +273,8 @@ const styles = StyleSheet.create({
   avatar: { width: 94, height: 94, borderRadius: 47, marginTop: -44, borderWidth: 4 },
   sectionTitle: { marginTop: 28, marginBottom: 14, paddingHorizontal: 4 },
   statCard: { flex: 1, height: 84, padding: 16 },
-  summary: { marginTop: 18, borderRadius: 12, padding: 16 },
+  // 웹 NewsPhoto: 위 16, 모서리 12, 16:9
+  photo: { width: "100%", marginTop: 16, borderRadius: 12, aspectRatio: 16 / 9 },
   pageTitle: { paddingHorizontal: 4 },
   divider: { height: 1, marginVertical: 16 },
 });

@@ -95,7 +95,10 @@ export default function WebScreen({ tab, path, isRoot = false }: Props) {
   // 문서 시작 스크립트에는 처음 값을 넣고(바뀌어도 스크립트를 바꾸지 않아 웹뷰를 다시 만들지 않는다), 바뀌면 따로 알린다.
   const { fontScale } = useWindowDimensions();
   const [bootScript] = useState(() => appBootScript(fontScale));
+  // 지금 배율. 웹이 다시 불러와지면(새로고침) 시작 스크립트의 처음 값으로 돌아가서, 준비될 때마다 이 값을 다시 넣는다
+  const fontScaleNow = useRef(fontScale);
   useEffect(() => {
+    fontScaleNow.current = fontScale;
     webview.current?.injectJavaScript(fontScaleScript(fontScale));
   }, [fontScale]);
   // 이 값을 바꾸면 웹뷰를 새로 만든다(안드로이드에서 웹 화면을 그리던 프로세스가 죽었을 때)
@@ -228,7 +231,10 @@ export default function WebScreen({ tab, path, isRoot = false }: Props) {
           onMessage={({ nativeEvent }) => {
             const message = parseWebMessage(nativeEvent.data);
             // 글과 틀이 준비되면(appBootScript의 ready) 바로 보여 준다
-            if (message?.type === "ready") markReady();
+            if (message?.type === "ready") {
+              markReady();
+              webview.current?.injectJavaScript(fontScaleScript(fontScaleNow.current));
+            }
             else if (message?.type === "open") openScreen(message.path);
             else if (message?.type === "back") closeScreen();
             else if (message?.type === "haptic") haptic(message.style);

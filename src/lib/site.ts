@@ -2,6 +2,8 @@
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 
+import { isHapticStyle, type HapticStyle } from "@/lib/haptics";
+
 /**
  * 웹 주소. 기본은 운영 주소이고, 개발 때는 EXPO_PUBLIC_WEB_URL로 바꾼다.
  * 예: EXPO_PUBLIC_WEB_URL=http://localhost:3000 npx expo start (iOS 시뮬레이터는 Mac의 localhost에 닿는다)
@@ -39,7 +41,7 @@ const appVersion = Constants.expoConfig?.version ?? "0";
  * 옛 앱(0.1.x)에는 이 값이 없으므로, 웹은 값이 없으면 옛 동작을 지킨다.
  * - "stack": 하위 화면(선수 페이지 등)을 네이티브 화면으로 쌓는다. 웹의 '뒤로' 버튼은 앱에 {type:"back"}을 보낸다.
  */
-const APP_FEATURES = ["stack"] as const;
+const APP_FEATURES = ["stack", "haptic"] as const;
 
 /**
  * 웹뷰가 보내는 User-Agent 끝에 붙는 이름. 웹 서버 기록에서 앱 접속과 앱 기능을 구분할 때 쓴다.
@@ -121,16 +123,19 @@ export type WebMessage =
   /** 같은 사이트의 다른 화면 링크를 눌렀다(APP_BOOT_SCRIPT) → 새 화면으로 쌓는다 */
   | { type: "open"; path: string }
   /** 웹의 '뒤로' 버튼(korleaguer-web AppBackButton)을 눌렀다 → 이 화면을 닫는다 */
-  | { type: "back" };
+  | { type: "back" }
+  /** 손끝 진동을 울려 달라(내 선수 넣기 등, korleaguer-web src/lib/app.ts). features에 "haptic"이 있는 앱에만 온다 */
+  | { type: "haptic"; style: HapticStyle };
 
 /** 앱이 모르는 모양이면 null */
 export function parseWebMessage(data: string): WebMessage | null {
   try {
     const message: unknown = JSON.parse(data);
     if (typeof message !== "object" || message === null) return null;
-    const { type, path } = message as { type?: unknown; path?: unknown };
+    const { type, path, style } = message as { type?: unknown; path?: unknown; style?: unknown };
     if (type === "ready" || type === "back") return { type };
     if (type === "open" && isSitePath(path)) return { type, path };
+    if (type === "haptic" && isHapticStyle(style)) return { type, style };
   } catch {
     // 웹이 다른 용도로 보낸 문자열은 무시한다
   }

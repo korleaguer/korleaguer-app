@@ -10,6 +10,7 @@ import type { ShouldStartLoadRequest } from "react-native-webview/lib/WebViewTyp
 
 import LoadingSkeleton, { skeletonKindOf } from "@/components/LoadingSkeleton";
 import OfflineNotice from "@/components/OfflineNotice";
+import { haptic } from "@/lib/haptics";
 import { APP_BOOT_SCRIPT, APP_USER_AGENT, appEventScript, isOwnSite, parseWebMessage, webUrl } from "@/lib/site";
 import { hideSplash } from "@/lib/splash";
 import { TABS, tabOfRoot, type TabId } from "@/lib/tabs";
@@ -206,6 +207,7 @@ export default function WebScreen({ tab, path, isRoot = false }: Props) {
             if (message?.type === "ready") markReady();
             else if (message?.type === "open") openScreen(message.path);
             else if (message?.type === "back") closeScreen();
+            else if (message?.type === "haptic") haptic(message.style);
           }}
           // ready를 보내지 못한 문서(오류 화면 등)도 다 불러오면 보여 준다
           onLoadEnd={markReady}

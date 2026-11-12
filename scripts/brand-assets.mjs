@@ -14,10 +14,11 @@ const sharp = req("sharp");
 const React = req("react");
 const { ImageResponse } = req("next/dist/compiled/@vercel/og/index.node.js");
 
-const BLUE = "#2563eb";
+const BLUE = "#1c46d6"; // 투명 없애기용 바탕(그림이 꽉 차서 실제로는 보이지 않는다)
 const markSvg = await readFile(join(APP, "assets/brand/mark.svg"), "utf8");
-// 바탕 사각형을 뺀 공·꼬리만(안드로이드 앞면 그림용)
+// 바탕 사각형을 뺀 공·꼬리만(안드로이드 앞면 그림용)과, 반대로 바탕 그러데이션만(안드로이드 바탕 그림용)
 const markArt = markSvg.replace(/<rect [^>]*\/>\s*/, "");
+const markBg = markSvg.replace(/<path [^>]*\/>\s*/, "").replace(/<circle [^>]*\/>\s*/, "");
 const svgOf = (inner, { size = 100, rx = 0, scale = 1 } = {}) => {
   const body = inner.replace(/^[\s\S]*?<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "");
   const t = `translate(50 50) scale(${scale}) translate(-50 -50)`;
@@ -31,8 +32,8 @@ const png = (svg, size) => sharp(svg, { density: 72 * (size / 100) }).resize(siz
 
 // iOS 앱 아이콘: 꽉 찬 정사각형(모서리는 iOS가 깎는다), 투명 없음
 await png(svgOf(markSvg, { size: 1024 }), 1024).flatten({ background: BLUE }).toFile(join(OUT, "icon.png"));
-// 안드로이드 적응형 아이콘: 바탕(파랑) + 앞면(공·꼬리, 가운데 안전 영역에 들게 0.7배) + 단색(앞면과 같은 모양)
-await sharp({ create: { width: 1024, height: 1024, channels: 4, background: BLUE } }).png().toFile(join(OUT, "android-icon-background.png"));
+// 안드로이드 적응형 아이콘: 바탕(로고와 같은 그러데이션) + 앞면(공·꼬리, 가운데 안전 영역에 들게 0.7배) + 단색(앞면과 같은 모양)
+await png(svgOf(markBg, { size: 1024 }), 1024).flatten({ background: BLUE }).toFile(join(OUT, "android-icon-background.png"));
 const fg = svgOf(markArt, { size: 1024, scale: 0.7 });
 await png(fg, 1024).toFile(join(OUT, "android-icon-foreground.png"));
 await png(fg, 1024).toFile(join(OUT, "android-icon-monochrome.png"));

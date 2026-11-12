@@ -1,20 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <!-- KOR Leaguer 로고 '만루'(11-12): 남색 상자에 1·2·3루가 모두 켜진 중계 화면 주자 표시. 웹 src/lib/logo.ts와 같은 모양.
+  <!-- KOR Leaguer 로고 '만루'(11-12): 파랑 상자에 1·2·3루가 모두 켜진 중계 화면 주자 표시. 웹 src/lib/logo.ts와 같은 모양.
+       처음엔 남색이었으나 어두운 시작 화면에서 묻혀 사이트 파랑(#2563eb가 가운데쯤인 그러데이션)으로 바꿨다(이슈 #28).
        scripts/brand-assets.mjs가 id="ground"(바탕)와 id="art"(베이스)를 나눠 안드로이드 바탕·앞면 그림을 만든다 -->
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="100" y2="100" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#16306e"/>
-      <stop offset="1" stop-color="#060d22"/>
+      <stop offset="0" stop-color="#3b7cf6"/>
+      <stop offset="1" stop-color="#1d4ed8"/>
     </linearGradient>
-    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3.2"/></filter>
   </defs>
   <rect id="ground" width="100" height="100" fill="url(#bg)"/>
   <g id="art">
-    <g filter="url(#glow)" opacity=".55">
-    <rect x="40.5" y="32.26" width="19" height="19" rx="2.28" transform="rotate(45 50 41.76)" fill="#7fb0ff"/>
-    <rect x="55.74" y="47.5" width="19" height="19" rx="2.28" transform="rotate(45 65.24 57)" fill="#7fb0ff"/>
-    <rect x="25.26" y="47.5" width="19" height="19" rx="2.28" transform="rotate(45 34.76 57)" fill="#7fb0ff"/>
-    </g>
     <rect x="40.5" y="32.26" width="19" height="19" rx="2.28" transform="rotate(45 50 41.76)" fill="#fff"/>
     <rect x="55.74" y="47.5" width="19" height="19" rx="2.28" transform="rotate(45 65.24 57)" fill="#fff"/>
     <rect x="25.26" y="47.5" width="19" height="19" rx="2.28" transform="rotate(45 34.76 57)" fill="#fff"/>

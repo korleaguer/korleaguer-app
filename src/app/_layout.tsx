@@ -11,6 +11,14 @@ import { useColors } from "@/lib/theme";
 
 keepSplash();
 
+// 탭 아이콘: 안 고른 탭은 선, 고른 탭은 꽉 찬 모양(MingCute, assets/tab-icons/README.md).
+// iOS·안드로이드가 같은 그림을 쓰고, 색은 탭 막대가 칠한다(그림은 모양만).
+const TAB_ICONS = {
+  home: { default: require("../../assets/tab-icons/home_4_line.png"), selected: require("../../assets/tab-icons/home_4_fill.png") },
+  players: { default: require("../../assets/tab-icons/group_line.png"), selected: require("../../assets/tab-icons/group_fill.png") },
+  my: { default: require("../../assets/tab-icons/star_line.png"), selected: require("../../assets/tab-icons/star_fill.png") },
+};
+
 export default function RootLayout() {
   const colors = useColors();
   const dark = useColorScheme() === "dark";
@@ -32,7 +40,7 @@ export default function RootLayout() {
       <StatusBar style="auto" />
       {/*
         고른 탭은 웹의 '현재 메뉴'와 같은 색: 연파랑 알약(안드로이드 표시줄, iOS는 유리 알약) + 진한 파랑.
-        아이콘은 모두 채운 모양(iOS 탭 막대 관례)이라 고른 탭과 안 고른 탭의 굵기가 섞이지 않는다.
+        아이콘은 안 고르면 선, 고르면 채운 모양 한 가지 방식만 쓴다(인스타그램·스레드처럼). 모두 채우면 유리 탭 막대에서 검정 덩어리처럼 무거웠다.
         안 고른 탭 색: iOS 26+ 유리 탭 막대는 시스템이 정하고(밝게 검정·어둡게 흰색), 그 밖에서는 iconColor.default(흐린 회색).
       */}
       <NativeTabs
@@ -45,17 +53,16 @@ export default function RootLayout() {
       >
         <NativeTabs.Trigger name="(home)">
           <NativeTabs.Trigger.Label>홈</NativeTabs.Trigger.Label>
-          {/* 홈 = 오늘의 경기·시즌 1위. 집 대신 야구공으로 이 앱다운 첫 탭 */}
-          <NativeTabs.Trigger.Icon sf="baseball.fill" md="sports_baseball" />
+          <NativeTabs.Trigger.Icon src={TAB_ICONS.home} renderingMode="template" />
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="(players)">
           <NativeTabs.Trigger.Label>선수</NativeTabs.Trigger.Label>
-          <NativeTabs.Trigger.Icon sf="person.2.fill" md="group" />
+          <NativeTabs.Trigger.Icon src={TAB_ICONS.players} renderingMode="template" />
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="(my)">
           <NativeTabs.Trigger.Label>내 선수</NativeTabs.Trigger.Label>
-          {/* 웹의 '내 선수' 별 버튼과 같은 모양 */}
-          <NativeTabs.Trigger.Icon sf="star.fill" md="star" />
+          {/* 웹의 '내 선수' 별 버튼과 같은 뜻 */}
+          <NativeTabs.Trigger.Icon src={TAB_ICONS.my} renderingMode="template" />
         </NativeTabs.Trigger>
       </NativeTabs>
     </ThemeProvider>

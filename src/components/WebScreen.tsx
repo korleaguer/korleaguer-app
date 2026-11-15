@@ -87,8 +87,11 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
   const webview = useRef<AppWebView>(null);
   // 웹뷰에 열 주소. 다른 탭에서 탭 첫 화면 주소가 왔으면(rootPath) 그 주소, 아니면 path.
   // 첫 화면이 준비되기 전에는 가장 최근에 온 주소를 따르고(아직 안 연 뉴스 탭에 '전체 기사 보기'로 와도 그 주소로 연다),
-  // 준비된 뒤에는 그 주소로 고정한다(웹뷰 주소를 바꾸면 처음부터 다시 받는다). 준비된 뒤 온 주소는 navigate로 알린다(아래)
-  const wantedPath = isRoot && isSitePath(rootPath) ? rootPath : path;
+  // 우리 웹이 '준비됨'을 보낸 뒤에는 그 주소로 고정한다(웹뷰 주소를 바꾸면 처음부터 다시 받는다). 그 뒤 온 주소는 navigate로 알린다(아래).
+  // 첫 로드가 실패한 오류 화면에서는 고정하지 않아, 다시 시도하면 가장 최근 주소로 연다
+  // 다른 탭에서 온 주소는 이 탭 첫 화면 주소(뒤에 ?·#만 붙은 것)만 받는다. 딥 링크로 엉뚱한 화면(/players/1)이 탭 첫 화면에 열리지 않게
+  const linkedPath = isRoot && isSitePath(rootPath) && rootPath.split(/[?#]/)[0] === path ? rootPath : undefined;
+  const wantedPath = linkedPath ?? path;
   const [loadedPath, setLoadedPath] = useState<string | null>(null);
   const sentRootPathKey = useRef(rootPathKey);
   const canGoBack = useRef(false);
@@ -103,9 +106,8 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
   const [ready, setReady] = useState(false);
   const markReady = useCallback(() => {
     setReady(true);
-    setLoadedPath((loaded) => loaded ?? wantedPath);
     hideSplash();
-  }, [wantedPath]);
+  }, []);
   // 기기 글자 크기 배율(아이폰 '더 큰 텍스트'). 웹뷰는 이 설정을 저절로 따르지 않아서 웹에 알려 준다.
   // 문서 시작 스크립트에는 처음 값을 넣고(바뀌어도 스크립트를 바꾸지 않아 웹뷰를 다시 만들지 않는다), 바뀌면 따로 알린다.
   const { fontScale } = useWindowDimensions();
@@ -181,10 +183,10 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
   // 탭 첫 화면에 다른 탭에서 주소가 왔다(뉴스 탭의 '전체 기사 보기'). 첫 화면이 준비돼 있으면 웹이 새로고침 없이
   // 그 주소로 바꾼다. 준비 전이면(탭을 한 번도 안 열었거나 아직 받는 중) 위 wantedPath가 웹뷰를 그 주소로 연다
   useEffect(() => {
-    if (!isRoot || !isSitePath(rootPath) || rootPathKey === sentRootPathKey.current) return;
+    if (linkedPath === undefined || rootPathKey === sentRootPathKey.current) return;
     sentRootPathKey.current = rootPathKey;
-    if (loadedPath !== null) webview.current?.injectJavaScript(appEventScript({ type: "navigate", path: rootPath }));
-  }, [isRoot, rootPath, rootPathKey, loadedPath]);
+    if (loadedPath !== null) webview.current?.injectJavaScript(appEventScript({ type: "navigate", path: linkedPath }));
+  }, [linkedPath, rootPathKey, loadedPath]);
 
   /**
    * 같은 사이트의 다른 화면을 연다. 탭 첫 화면 주소면 그 탭으로 가고(쌓지 않는다),
@@ -259,6 +261,8 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
             // 글과 틀이 준비되면(appBootScript의 ready) 바로 보여 준다
             if (message?.type === "ready") {
               markReady();
+              // 우리 웹이 떴다(오류 화면이 아니다). 이제부터 웹뷰 주소는 고정하고, 새 주소는 navigate로 알린다
+              setLoadedPath((loaded) => loaded ?? wantedPath);
               webview.current?.injectJavaScript(fontScaleScript(fontScaleNow.current));
             }
             else if (message?.type === "open") openScreen(message.path);

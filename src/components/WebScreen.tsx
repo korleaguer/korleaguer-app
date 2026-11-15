@@ -80,6 +80,12 @@ interface Props {
   rootPathKey?: string;
 }
 
+/** 화면이 가려질 때 웹의 영상을 멈추는 스크립트(작은 창 PiP 재생은 둔다) */
+const PAUSE_VIDEOS = `document.querySelectorAll("video").forEach(function (v) {
+  if (v.webkitPresentationMode !== "picture-in-picture") v.pause();
+});
+true;`;
+
 export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPathKey }: Props) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -142,6 +148,9 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
       return () => {
         active.current = false;
         sub?.remove();
+        // 다른 탭·화면으로 가면 이 화면에서 돌던 영상을 멈춘다. 영상이 창 안에서 돌기 때문에(allowsInlineMediaPlayback)
+        // 그대로 두면 안 보이는 화면에서 소리가 계속 난다. 작은 창(PiP)으로 보는 중이면 그대로 둔다.
+        webview.current?.injectJavaScript(PAUSE_VIDEOS);
       };
     }, []),
   );
@@ -153,6 +162,8 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
     const sub = AppState.addEventListener("change", (state) => {
       if (state === "background") {
         backgroundAt = Date.now();
+        // 앱을 내리면 영상도 멈춘다(안드로이드 웹뷰는 스스로 멈추지 않는다)
+        webview.current?.injectJavaScript(PAUSE_VIDEOS);
       } else if (state === "active" && backgroundAt !== null) {
         const away = Date.now() - backgroundAt;
         backgroundAt = null;

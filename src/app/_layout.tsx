@@ -1,4 +1,4 @@
-// 앱의 뼈대: 아래 네이티브 탭 3개. 탭마다 화면 쌓기(TabStack)가 있고, 화면 하나하나는 웹(WebScreen)이다.
+// 앱의 뼈대: 아래 네이티브 탭 4개(홈·선수·뉴스·내 선수). 탭마다 화면 쌓기(TabStack)가 있고, 화면 하나하나는 웹(WebScreen)이다.
 import { DarkTheme, DefaultTheme, ThemeProvider } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
 import { StatusBar } from "expo-status-bar";
@@ -16,6 +16,7 @@ keepSplash();
 const TAB_ICONS = {
   home: { default: require("../../assets/tab-icons/home_4_line.png"), selected: require("../../assets/tab-icons/home_4_fill.png") },
   players: { default: require("../../assets/tab-icons/group_line.png"), selected: require("../../assets/tab-icons/group_fill.png") },
+  news: { default: require("../../assets/tab-icons/news_line.png"), selected: require("../../assets/tab-icons/news_fill.png") },
   my: { default: require("../../assets/tab-icons/star_line.png"), selected: require("../../assets/tab-icons/star_fill.png") },
 };
 
@@ -58,6 +59,11 @@ export default function RootLayout() {
         <NativeTabs.Trigger name="(players)">
           <NativeTabs.Trigger.Label>선수</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon src={TAB_ICONS.players} renderingMode="template" />
+        </NativeTabs.Trigger>
+        {/* 세 번째 칸은 '소식' 자리로 비워 두었던 곳(11-12 결정). 기사를 선수별로 걸러 보는 웹 /news */}
+        <NativeTabs.Trigger name="(news)">
+          <NativeTabs.Trigger.Label>뉴스</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Icon src={TAB_ICONS.news} renderingMode="template" />
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="(my)">
           <NativeTabs.Trigger.Label>내 선수</NativeTabs.Trigger.Label>

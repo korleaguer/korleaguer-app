@@ -18,6 +18,9 @@ const PT = 30;
 // 고른 모양(*_fill)은 꽉 찬 면이라 그대로 둔다.
 const LINE_WIDTH = Number(process.env.LINE_WIDTH ?? 1.7);
 const ORIGINAL_LINE_WIDTH = 2;
+if (!(LINE_WIDTH > 0 && LINE_WIDTH <= ORIGINAL_LINE_WIDTH)) {
+  throw new Error(`LINE_WIDTH는 0보다 크고 ${ORIGINAL_LINE_WIDTH} 이하여야 한다(깎기만 된다): ${process.env.LINE_WIDTH}`);
+}
 
 // 선 아이콘은 선을 면으로 바꾼 윤곽(path 하나)이다. 그 윤곽을 따라 (원본 굵기 - 새 굵기) 폭의 선을 그어
 // 마스크로 지우면 모든 가장자리가 같은 폭만큼 안쪽으로 깎인다(모서리는 둥글게). 그래서 선 굵기가 고르게 준다.

@@ -11,12 +11,12 @@ import { useColors } from "@/lib/theme";
 
 keepSplash();
 
-// 탭 아이콘: 안 고른 탭은 선, 고른 탭은 꽉 찬 모양(Fluent UI, assets/tab-icons/README.md).
+// 탭 아이콘: 안 고른 탭은 선, 고른 탭은 꽉 찬 모양(MingCute, assets/tab-icons/README.md).
 // iOS·안드로이드가 같은 그림을 쓰고, 색은 탭 막대가 칠한다(그림은 모양만).
 const TAB_ICONS = {
-  home: { default: require("../../assets/tab-icons/home_24_regular.png"), selected: require("../../assets/tab-icons/home_24_filled.png") },
-  players: { default: require("../../assets/tab-icons/people_24_regular.png"), selected: require("../../assets/tab-icons/people_24_filled.png") },
-  my: { default: require("../../assets/tab-icons/person_star_24_regular.png"), selected: require("../../assets/tab-icons/person_star_24_filled.png") },
+  home: { default: require("../../assets/tab-icons/home_4_line.png"), selected: require("../../assets/tab-icons/home_4_fill.png") },
+  players: { default: require("../../assets/tab-icons/group_line.png"), selected: require("../../assets/tab-icons/group_fill.png") },
+  my: { default: require("../../assets/tab-icons/star_line.png"), selected: require("../../assets/tab-icons/star_fill.png") },
 };
 
 export default function RootLayout() {
@@ -61,7 +61,7 @@ export default function RootLayout() {
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="(my)">
           <NativeTabs.Trigger.Label>내 선수</NativeTabs.Trigger.Label>
-          {/* 사람+별 = '내 선수'. 별은 웹의 '내 선수' 별 버튼과 같은 뜻 */}
+          {/* 웹의 '내 선수' 별 버튼과 같은 뜻 */}
           <NativeTabs.Trigger.Icon src={TAB_ICONS.my} renderingMode="template" />
         </NativeTabs.Trigger>
       </NativeTabs>

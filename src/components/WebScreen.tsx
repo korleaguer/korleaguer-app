@@ -80,6 +80,12 @@ interface Props {
   rootPathKey?: string;
 }
 
+/** 화면이 가려질 때 웹의 영상을 멈추는 스크립트(작은 창 PiP 재생은 둔다) */
+const PAUSE_VIDEOS = `document.querySelectorAll("video").forEach(function (v) {
+  if (v.webkitPresentationMode !== "picture-in-picture") v.pause();
+});
+true;`;
+
 export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPathKey }: Props) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -142,6 +148,9 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
       return () => {
         active.current = false;
         sub?.remove();
+        // 다른 탭·화면으로 가면 이 화면에서 돌던 영상을 멈춘다. 영상이 창 안에서 돌기 때문에(allowsInlineMediaPlayback)
+        // 그대로 두면 안 보이는 화면에서 소리가 계속 난다. 작은 창(PiP)으로 보는 중이면 그대로 둔다.
+        webview.current?.injectJavaScript(PAUSE_VIDEOS);
       };
     }, []),
   );
@@ -153,6 +162,8 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
     const sub = AppState.addEventListener("change", (state) => {
       if (state === "background") {
         backgroundAt = Date.now();
+        // 앱을 내리면 영상도 멈춘다(안드로이드 웹뷰는 스스로 멈추지 않는다)
+        webview.current?.injectJavaScript(PAUSE_VIDEOS);
       } else if (state === "active" && backgroundAt !== null) {
         const away = Date.now() - backgroundAt;
         backgroundAt = null;
@@ -294,6 +305,12 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
           // 안드로이드: 확대 버튼 숨김, 웹 화면 프로세스가 죽으면 웹뷰를 새로 만든다(그대로 두면 앱이 꺼진다)
           setBuiltInZoomControls={false}
           onRenderProcessGone={() => setGeneration((n) => n + 1)}
+          // 영상(선수 경기 상세 창의 MLB 하이라이트·공 영상): 아이폰은 창 안에서 틀고(끄면 시스템 전체화면으로 튄다),
+          // 안드로이드는 플레이어의 전체화면 버튼이 동작하게 한다.
+          // 공 영상은 ▶를 누른 뒤 서버에서 주소를 받아 와 자동 재생하므로, 누른 순간과 재생 사이가 끊겨도 틀게 둔다.
+          allowsInlineMediaPlayback
+          allowsFullscreenVideo
+          mediaPlaybackRequiresUserAction={false}
           webviewDebuggingEnabled={__DEV__}
         />
       ) : null}

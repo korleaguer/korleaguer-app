@@ -294,6 +294,12 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
           // 안드로이드: 확대 버튼 숨김, 웹 화면 프로세스가 죽으면 웹뷰를 새로 만든다(그대로 두면 앱이 꺼진다)
           setBuiltInZoomControls={false}
           onRenderProcessGone={() => setGeneration((n) => n + 1)}
+          // 영상(선수 경기 상세 창의 MLB 하이라이트·공 영상): 아이폰은 창 안에서 틀고(끄면 시스템 전체화면으로 튄다),
+          // 안드로이드는 플레이어의 전체화면 버튼이 동작하게 한다.
+          // 공 영상은 ▶를 누른 뒤 서버에서 주소를 받아 와 자동 재생하므로, 누른 순간과 재생 사이가 끊겨도 틀게 둔다.
+          allowsInlineMediaPlayback
+          allowsFullscreenVideo
+          mediaPlaybackRequiresUserAction={false}
           webviewDebuggingEnabled={__DEV__}
         />
       ) : null}

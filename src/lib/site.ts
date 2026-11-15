@@ -40,8 +40,10 @@ const appVersion = Constants.expoConfig?.version ?? "0";
  * 이 앱이 할 수 있는 일. 웹은 window.KORLeaguerApp.features로 보고 모양·동작을 고른다.
  * 옛 앱(0.1.x)에는 이 값이 없으므로, 웹은 값이 없으면 옛 동작을 지킨다.
  * - "stack": 하위 화면(선수 페이지 등)을 네이티브 화면으로 쌓는다. 웹의 '뒤로' 버튼은 앱에 {type:"back"}을 보낸다.
+ * - "news-tab": 아래 탭에 '뉴스'(/news)가 있다. 웹은 /news를 탭 첫 화면으로 보고('뒤로' 없음), 앱이 보내는
+ *   {type:"navigate"}로 그 탭의 주소를 바꾼다(korleaguer-web#206).
  */
-const APP_FEATURES = ["stack", "haptic", "share"] as const;
+const APP_FEATURES = ["stack", "haptic", "share", "news-tab"] as const;
 
 /**
  * 웹뷰가 보내는 User-Agent 끝에 붙는 이름. 웹 서버 기록에서 앱 접속과 앱 기능을 구분할 때 쓴다.
@@ -133,7 +135,9 @@ export type AppEvent =
   /** 다른 탭이나 다른 앱에 갔다가 이 탭으로 돌아왔다 → 웹이 최신 데이터로 다시 그린다 */
   | { type: "focus" }
   /** 지금 보고 있는 탭을 한 번 더 눌렀다 → 탭 첫 화면으로, 이미 첫 화면이면 맨 위로 */
-  | { type: "tab-root"; path: string };
+  | { type: "tab-root"; path: string }
+  /** 이 탭 첫 화면을 이 주소로 바꿔 달라(다른 탭의 '전체 기사 보기' → 이미 열린 뉴스 탭). 웹은 기록을 쌓지 않고 바꾼다 */
+  | { type: "navigate"; path: string };
 
 /** 웹뷰 안 스크립트가 앱으로 보내는 메시지(window.ReactNativeWebView.postMessage, JSON 문자열) */
 export type WebMessage =

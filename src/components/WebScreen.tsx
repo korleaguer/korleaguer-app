@@ -17,6 +17,7 @@ import {
   appEventScript,
   fontScaleScript,
   isOwnSite,
+  isSitePath,
   parseWebMessage,
   webUrl,
 } from "@/lib/site";
@@ -70,13 +71,29 @@ interface Props {
   path: string;
   /** 탭 첫 화면인가(맨 아래 화면). 아니면 하위 화면 */
   isRoot?: boolean;
+  /**
+   * 탭 첫 화면을 path 대신 열 주소(다른 탭에서 '/news?player=이정후' 같은 탭 첫 화면 주소 링크를 눌렀을 때).
+   * 처음 열 때는 이 주소로 열고, 이미 열려 있으면 rootPathKey가 바뀔 때마다 웹에 이 주소로 가라고 알린다
+   */
+  rootPath?: string;
+  /** rootPath를 누를 때마다 바뀌는 값. 같은 주소를 다시 눌러도(그사이 웹에서 거르기를 바꿨을 수 있다) 다시 보낸다 */
+  rootPathKey?: string;
 }
 
-export default function WebScreen({ tab, path, isRoot = false }: Props) {
+export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPathKey }: Props) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const webview = useRef<AppWebView>(null);
+  // 웹뷰에 열 주소. 다른 탭에서 탭 첫 화면 주소가 왔으면(rootPath) 그 주소, 아니면 path.
+  // 첫 화면이 준비되기 전에는 가장 최근에 온 주소를 따르고(아직 안 연 뉴스 탭에 '전체 기사 보기'로 와도 그 주소로 연다),
+  // 우리 웹이 '준비됨'을 보낸 뒤에는 그 주소로 고정한다(웹뷰 주소를 바꾸면 처음부터 다시 받는다). 그 뒤 온 주소는 navigate로 알린다(아래).
+  // 첫 로드가 실패한 오류 화면에서는 고정하지 않아, 다시 시도하면 가장 최근 주소로 연다
+  // 다른 탭에서 온 주소는 이 탭 첫 화면 주소(뒤에 ?·#만 붙은 것)만 받는다. 딥 링크로 엉뚱한 화면(/players/1)이 탭 첫 화면에 열리지 않게
+  const linkedPath = isRoot && isSitePath(rootPath) && rootPath.split(/[?#]/)[0] === path ? rootPath : undefined;
+  const wantedPath = linkedPath ?? path;
+  const [loadedPath, setLoadedPath] = useState<string | null>(null);
+  const sentRootPathKey = useRef(rootPathKey);
   const canGoBack = useRef(false);
   const focusedBefore = useRef(false);
   // 지금 이 화면이 보이는 중인가(탭이 골라져 있고 스택 맨 위). 탭 누름 순간에는 '누르기 전' 상태다.
@@ -163,6 +180,14 @@ export default function WebScreen({ tab, path, isRoot = false }: Props) {
     });
   }, [navigation, path, isRoot]);
 
+  // 탭 첫 화면에 다른 탭에서 주소가 왔다(뉴스 탭의 '전체 기사 보기'). 첫 화면이 준비돼 있으면 웹이 새로고침 없이
+  // 그 주소로 바꾼다. 준비 전이면(탭을 한 번도 안 열었거나 아직 받는 중) 위 wantedPath가 웹뷰를 그 주소로 연다
+  useEffect(() => {
+    if (linkedPath === undefined || rootPathKey === sentRootPathKey.current) return;
+    sentRootPathKey.current = rootPathKey;
+    if (loadedPath !== null) webview.current?.injectJavaScript(appEventScript({ type: "navigate", path: linkedPath }));
+  }, [linkedPath, rootPathKey, loadedPath]);
+
   /**
    * 같은 사이트의 다른 화면을 연다. 탭 첫 화면 주소면 그 탭으로 가고(쌓지 않는다),
    * 아니면 이 탭에 새 화면으로 쌓는다(오른쪽에서 밀려 들어온다).
@@ -175,7 +200,10 @@ export default function WebScreen({ tab, path, isRoot = false }: Props) {
       if (now - lastOpenAt.current < 600) return;
       lastOpenAt.current = now;
       const rootTab = tabOfRoot(target.split(/[?#]/)[0]);
-      if (rootTab) router.navigate(TABS[rootTab].root);
+      // 탭 첫 화면 주소에 ?·#가 붙었으면(뉴스 탭 /news?player=이정후) 그 탭으로 옮기면서 그 주소를 연다(at: 누를 때마다 다른 값)
+      if (rootTab && target !== TABS[rootTab].root) {
+        router.navigate({ pathname: TABS[rootTab].root, params: { path: target, at: String(nextScreenId++) } });
+      } else if (rootTab) router.navigate(TABS[rootTab].root);
       else router.push({ pathname: TABS[tab].sub, params: { path: target, id: String(nextScreenId++) } });
     },
     [tab],
@@ -209,7 +237,7 @@ export default function WebScreen({ tab, path, isRoot = false }: Props) {
         <WebView<object>
           key={generation}
           ref={webview}
-          source={{ uri: webUrl(path) }}
+          source={{ uri: webUrl(loadedPath ?? wantedPath) }}
           // 불투명 웹뷰는 그림이 없는 동안 흰색을 내보인다. 투명하게 두고 뒤의 앱 바탕색이 비치게 한다
           style={styles.transparent}
           applicationNameForUserAgent={APP_USER_AGENT}
@@ -233,6 +261,8 @@ export default function WebScreen({ tab, path, isRoot = false }: Props) {
             // 글과 틀이 준비되면(appBootScript의 ready) 바로 보여 준다
             if (message?.type === "ready") {
               markReady();
+              // 우리 웹이 떴다(오류 화면이 아니다). 이제부터 웹뷰 주소는 고정하고, 새 주소는 navigate로 알린다
+              setLoadedPath((loaded) => loaded ?? wantedPath);
               webview.current?.injectJavaScript(fontScaleScript(fontScaleNow.current));
             }
             else if (message?.type === "open") openScreen(message.path);

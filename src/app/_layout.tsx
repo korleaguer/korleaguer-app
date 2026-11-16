@@ -1,4 +1,4 @@
-// 앱의 뼈대: 아래 네이티브 탭 4개(홈·선수·뉴스·내 선수). 탭마다 화면 쌓기(TabStack)가 있고, 화면 하나하나는 웹(WebScreen)이다.
+// 앱의 뼈대: 아래 네이티브 탭 4개(홈·선수·뉴스·기록). 탭마다 화면 쌓기(TabStack)가 있고, 화면 하나하나는 웹(WebScreen)이다.
 import { DarkTheme, DefaultTheme, ThemeProvider } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
 import { StatusBar } from "expo-status-bar";
@@ -17,7 +17,7 @@ const TAB_ICONS = {
   home: { default: require("../../assets/tab-icons/home_4_line.png"), selected: require("../../assets/tab-icons/home_4_fill.png") },
   players: { default: require("../../assets/tab-icons/group_line.png"), selected: require("../../assets/tab-icons/group_fill.png") },
   news: { default: require("../../assets/tab-icons/news_line.png"), selected: require("../../assets/tab-icons/news_fill.png") },
-  my: { default: require("../../assets/tab-icons/star_line.png"), selected: require("../../assets/tab-icons/star_fill.png") },
+  records: { default: require("../../assets/tab-icons/trophy_line.png"), selected: require("../../assets/tab-icons/trophy_fill.png") },
 };
 
 export default function RootLayout() {
@@ -65,10 +65,10 @@ export default function RootLayout() {
           <NativeTabs.Trigger.Label>뉴스</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon src={TAB_ICONS.news} renderingMode="template" />
         </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="(my)">
-          <NativeTabs.Trigger.Label>내 선수</NativeTabs.Trigger.Label>
-          {/* 웹의 '내 선수' 별 버튼과 같은 뜻 */}
-          <NativeTabs.Trigger.Icon src={TAB_ICONS.my} renderingMode="template" />
+        {/* 네 번째 칸은 옛 '내 선수' 자리. 한국인 메이저리거 역대 기록(웹 /records, 11-16·17 개편 결정) */}
+        <NativeTabs.Trigger name="(records)">
+          <NativeTabs.Trigger.Label>기록</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Icon src={TAB_ICONS.records} renderingMode="template" />
         </NativeTabs.Trigger>
       </NativeTabs>
     </ThemeProvider>

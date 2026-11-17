@@ -49,7 +49,7 @@ const APP_FEATURES = ["stack", "haptic", "share", "news-tab", "records-tab"] as 
 
 /**
  * 웹뷰가 보내는 User-Agent 끝에 붙는 이름. 웹 서버 기록에서 앱 접속과 앱 기능을 구분할 때 쓴다.
- * 예: "... Mobile/15E148 KORLeaguerApp/0.2.0 (ios; stack)"
+ * 예: "... Mobile/15E148 KORLeaguerApp/0.2.0 (ios; stack; haptic; share; news-tab; records-tab)"
  */
 export const APP_USER_AGENT = `KORLeaguerApp/${appVersion} (${[Platform.OS, ...APP_FEATURES].join("; ")})`;
 

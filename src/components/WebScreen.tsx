@@ -193,14 +193,18 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
   /**
    * 웹을 처음부터 다시 불러오고, 그동안 회색 뼈대를 다시 덮는다(처음 열 때와 같이. 오래 걸리면 다시 안내).
    * 오류 안내·늦은 불러오기 안내의 '다시 불러오기'와 웹 화면 프로세스가 죽었을 때 쓴다.
-   * recreate면 웹뷰를 새로 만든다(안드로이드에서 웹 화면 프로세스가 죽었을 때. 그대로 두면 앱이 꺼진다)
+   * recreate면 웹뷰를 새로 만든다. 안드로이드에서 웹 화면 프로세스가 죽었을 때(그대로 두면 앱이 꺼진다)와
+   * 늦은 불러오기 안내의 '다시 불러오기'(아래 LoadingSkeleton onRetry)에 쓴다
    */
   const reloadCovered = useCallback((recreate = false) => {
     setReady(false);
     setSlow(false);
     setCoverCount((n) => n + 1);
-    if (recreate) setGeneration((n) => n + 1);
-    else webview.current?.reload();
+    if (recreate) {
+      setGeneration((n) => n + 1);
+      // 새 웹뷰는 맨 위에서 시작한다. 지난 웹뷰의 스크롤 위치(맨 위 아님)가 남으면 안드로이드 당겨서 새로고침이 꺼진 채 남는다
+      setAtTop(true);
+    } else webview.current?.reload();
   }, []);
 
   /**
@@ -465,7 +469,9 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
         onBack={isRoot ? undefined : closeScreen}
         animate={started}
         slow={slow}
-        onRetry={() => reloadCovered()}
+        // 늦은 불러오기의 '다시 불러오기'는 웹뷰를 새로 만들어 처음부터 받는다. 첫 문서가 아직 안 온 채 기다리는 중이면
+        // 아이폰 웹뷰의 reload()는 새 요청을 보내지 않고 하던 요청을 계속 기다린다(시뮬레이터에서 눌러도 서버에 새 요청이 없었다)
+        onRetry={() => reloadCovered(true)}
         refocus={coverCount > 0}
       />
     </View>

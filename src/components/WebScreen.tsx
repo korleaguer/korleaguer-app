@@ -2,13 +2,15 @@
 // 화면마다 웹뷰가 따로라서, 하위 화면을 닫으면 아래 화면이 스크롤까지 그대로 다시 보인다.
 import { router, useFocusEffect, useNavigation } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   AccessibilityInfo,
   AppState,
   BackHandler,
   Linking,
   Platform,
+  RefreshControl,
+  ScrollView,
   Share,
   StyleSheet,
   View,
@@ -27,6 +29,7 @@ import {
   APP_USER_AGENT,
   appBootScript,
   appEventScript,
+  appFontScale,
   fontScaleScript,
   isOwnSite,
   isSitePath,
@@ -36,7 +39,7 @@ import {
 } from "@/lib/site";
 import { hideSplash } from "@/lib/splash";
 import { TABS, tabOfRoot, type TabId } from "@/lib/tabs";
-import { useColors } from "@/lib/theme";
+import { useColors, type Colors } from "@/lib/theme";
 
 /**
  * react-native-webview 14의 타입 선언은 WebView<P = undefined>라서, TypeScript 6에서는 P를 비워 두면
@@ -136,8 +139,11 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
   // react-native-webview의 startInLoadingState는 사진·로고까지 다 받은 뒤(load)에야 걷혀서,
   // 이미지 서버가 느리면 다 그려진 화면을 몇십 초씩 가린다(시뮬레이터에서 실제로 약 40초).
   const [ready, setReady] = useState(false);
+  // 안드로이드 당겨서 새로고침이 도는 중(아이폰은 웹뷰가 스스로 돈다)
+  const [refreshing, setRefreshing] = useState(false);
   const markReady = useCallback(() => {
     setReady(true);
+    setRefreshing(false);
     hideSplash();
   }, []);
   // 지금 불러오기가 실패했나(오류 안내가 떠 있다). 새로 불러오기 시작하면 다시 false
@@ -146,6 +152,10 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
   const webArea = useRef<HostInstance>(null);
   // 이 화면 이름을 소리로 알렸나(안드로이드, 아래 ready 메시지). 화면마다 처음 뜰 때 한 번만
   const titleAnnounced = useRef(false);
+  // 안드로이드 당겨서 새로고침을 켤 때인가: 웹이 맨 위까지 올라가 있고(atTop), 웹 안 창(경기 상세 등)이 닫혀 있다(modalOpen 아님).
+  // 페이지 중간이나 창 안에서 위쪽을 보려고 손가락을 아래로 끌 때 새로고침으로 새지 않게
+  const [atTop, setAtTop] = useState(true);
+  const [modalOpen, setModalOpen] = useState(false);
 
   // 화면 낭독기: 웹이 뜨면 초점을 웹(첫 요소)으로 옮긴다. 그대로 두면 VoiceOver가 곧 사라질 뼈대를 읽다가,
   // 뼈대가 걷히는 순간 초점이 엉뚱한 곳으로 튄다. 처음 뜰 때(다시 불러와 뜰 때 포함)만 옮기고,
@@ -192,6 +202,19 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
     if (recreate) setGeneration((n) => n + 1);
     else webview.current?.reload();
   }, []);
+
+  /**
+   * 안드로이드 당겨서 새로고침. 보던 화면은 그대로 두고 위에서 동그라미가 도는 동안 다시 받는다(아이폰 웹뷰의 당겨서 새로고침처럼).
+   * 동그라미는 웹이 뜨면(markReady) 멈춘다. 못 불러온 상태(오류 안내)였으면 오류 안내의 '다시 불러오기'처럼 뼈대를 덮고 다시 불러온다
+   */
+  const pullRefresh = useCallback(() => {
+    if (failed.current) {
+      reloadCovered();
+      return;
+    }
+    setRefreshing(true);
+    webview.current?.reload();
+  }, [reloadCovered]);
 
   useFocusEffect(
     useCallback(() => {
@@ -318,97 +341,118 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
           accessibilityElementsHidden={!ready}
           importantForAccessibility={ready ? "auto" : "no-hide-descendants"}
         >
-          <WebView<object>
-            key={generation}
-            ref={webview}
-            source={{ uri: webUrl(loadedPath ?? wantedPath) }}
-            // 불투명 웹뷰는 그림이 없는 동안 흰색을 내보인다. 투명하게 두고 뒤의 앱 바탕색이 비치게 한다
-            style={styles.transparent}
-            applicationNameForUserAgent={APP_USER_AGENT}
-            injectedJavaScriptBeforeContentLoaded={bootScript}
-            onShouldStartLoadWithRequest={shouldStartLoad}
-            // 새 창으로 여는 링크(target="_blank", window.open). 우리 웹이면 새 화면으로 쌓는다.
-            onOpenWindow={({ nativeEvent }) => {
-              const { targetUrl } = nativeEvent;
-              if (isOwnSite(targetUrl)) {
-                const { pathname, search, hash } = new URL(targetUrl);
-                openScreen(pathname + search + hash);
-              } else {
-                openOutside(targetUrl, colors.accent);
-              }
-            }}
-            onNavigationStateChange={(state) => {
-              canGoBack.current = state.canGoBack;
-            }}
-            onMessage={({ nativeEvent }) => {
-              const message = parseWebMessage(nativeEvent.data);
-              // 글과 틀이 준비되면(appBootScript의 ready) 바로 보여 준다
-              if (message?.type === "ready") {
-                markReady();
-                // 우리 웹이 떴다(오류 화면이 아니다). 이제부터 웹뷰 주소는 고정하고, 새 주소는 navigate로 알린다
-                setLoadedPath((loaded) => loaded ?? wantedPath);
-                webview.current?.injectJavaScript(fontScaleScript(fontScaleNow.current));
-                if (message.title) {
-                  // 네이티브 화면에도 웹 화면 이름을 단다(머리글은 웹이 그려서 보이지는 않는다)
-                  navigation.setOptions({ title: message.title });
-                  // 안드로이드 TalkBack은 웹뷰 화면이 새로 쌓여도 화면 이름을 읽지 않는다. 새로 쌓은 화면이 처음 뜰 때 한 번 소리로 알린다.
-                  // 보이는 중일 때만(그사이 다른 화면으로 갔으면 엉뚱한 때 들린다). 탭 첫 화면은 탭 막대가 탭 이름을 읽고,
-                  // 아이폰은 VoiceOver 초점이 웹 첫 요소로 옮겨 가며 읽으므로(위 effect) 알리지 않는다(두 번 읽히지 않게)
-                  if (Platform.OS === "android" && !isRoot && active.current && !failed.current && !titleAnnounced.current) {
-                    titleAnnounced.current = true;
-                    AccessibilityInfo.announceForAccessibility(message.title);
+          <AndroidPullToRefresh
+            refreshing={refreshing}
+            enabled={atTop && !modalOpen}
+            onRefresh={pullRefresh}
+            colors={colors}
+            // 동그라미는 웹 머리글(높이 56 + 아래 선 1, 글자 배율만큼 커진다. LoadingSkeleton 머리글과 같다) 아래에서 나온다
+            headerHeight={56 * appFontScale(fontScale) + 1}
+          >
+            <WebView<object>
+              key={generation}
+              ref={webview}
+              source={{ uri: webUrl(loadedPath ?? wantedPath) }}
+              // 불투명 웹뷰는 그림이 없는 동안 흰색을 내보인다. 투명하게 두고 뒤의 앱 바탕색이 비치게 한다
+              style={styles.transparent}
+              applicationNameForUserAgent={APP_USER_AGENT}
+              injectedJavaScriptBeforeContentLoaded={bootScript}
+              onShouldStartLoadWithRequest={shouldStartLoad}
+              // 새 창으로 여는 링크(target="_blank", window.open). 우리 웹이면 새 화면으로 쌓는다.
+              onOpenWindow={({ nativeEvent }) => {
+                const { targetUrl } = nativeEvent;
+                if (isOwnSite(targetUrl)) {
+                  const { pathname, search, hash } = new URL(targetUrl);
+                  openScreen(pathname + search + hash);
+                } else {
+                  openOutside(targetUrl, colors.accent);
+                }
+              }}
+              onNavigationStateChange={(state) => {
+                canGoBack.current = state.canGoBack;
+              }}
+              onMessage={({ nativeEvent }) => {
+                const message = parseWebMessage(nativeEvent.data);
+                // 글과 틀이 준비되면(appBootScript의 ready) 바로 보여 준다
+                if (message?.type === "ready") {
+                  markReady();
+                  // 우리 웹이 떴다(오류 화면이 아니다). 이제부터 웹뷰 주소는 고정하고, 새 주소는 navigate로 알린다
+                  setLoadedPath((loaded) => loaded ?? wantedPath);
+                  webview.current?.injectJavaScript(fontScaleScript(fontScaleNow.current));
+                  if (message.title) {
+                    // 네이티브 화면에도 웹 화면 이름을 단다(머리글은 웹이 그려서 보이지는 않는다)
+                    navigation.setOptions({ title: message.title });
+                    // 안드로이드 TalkBack은 웹뷰 화면이 새로 쌓여도 화면 이름을 읽지 않는다. 새로 쌓은 화면이 처음 뜰 때 한 번 소리로 알린다.
+                    // 보이는 중일 때만(그사이 다른 화면으로 갔으면 엉뚱한 때 들린다). 탭 첫 화면은 탭 막대가 탭 이름을 읽고,
+                    // 아이폰은 VoiceOver 초점이 웹 첫 요소로 옮겨 가며 읽으므로(위 effect) 알리지 않는다(두 번 읽히지 않게)
+                    if (Platform.OS === "android" && !isRoot && active.current && !failed.current && !titleAnnounced.current) {
+                      titleAnnounced.current = true;
+                      AccessibilityInfo.announceForAccessibility(message.title);
+                    }
                   }
                 }
+                else if (message?.type === "open") openScreen(message.path);
+                else if (message?.type === "back") closeScreen();
+                else if (message?.type === "haptic") haptic(message.style);
+                else if (message?.type === "share") shareLink(message.url);
+                else if (message?.type === "modal") setModalOpen(message.open);
+              }}
+              // 불러오기를 새로 시작했다(다시 불러오기·당겨서 새로고침 포함). 지난 실패는 잊는다
+              onLoadStart={() => {
+                failed.current = false;
+                // 새 문서에는 열린 창이 없다(창이 열린 채 다시 불러와도 당겨서 새로고침이 꺼진 채 남지 않게)
+                setModalOpen(false);
+              }}
+              // 못 불러왔다(오류 안내가 뜬다). onLoadEnd보다 먼저 온다
+              onError={() => {
+                failed.current = true;
+              }}
+              // ready를 보내지 못한 문서(오류 화면 등)도 다 불러오면 보여 준다
+              onLoadEnd={markReady}
+              // 다시 불러오는 동안 라이브러리의 흰 바탕+빙글이를 덮지 않는다(renderNothing)
+              renderLoading={renderNothing}
+              // 못 불러온 까닭(인터넷 끊김 / 그 밖)에 따라 안내 문구가 다르다
+              renderError={(domain, code, description) => (
+                <OfflineNotice
+                  reason={offlineReason(domain, code, description)}
+                  onRetry={() => reloadCovered()}
+                  onBack={isRoot ? undefined : closeScreen}
+                />
+              )}
+              // iOS: 당겨서 새로고침, 아래 탭 막대만큼 자동 여백.
+              // 왼쪽 끝에서 밀기는 하위 화면이면 네이티브 스택이 화면을 닫는다. 그래서 웹뷰의 뒤로 밀기는 탭 첫 화면에서만 켠다
+              // (첫 화면 웹 안에서 필터를 바꾼 기록을 되돌릴 때).
+              pullToRefreshEnabled
+              allowsBackForwardNavigationGestures={isRoot}
+              contentInsetAdjustmentBehavior="automatic"
+              allowsLinkPreview={false}
+              decelerationRate="normal"
+              // iOS가 메모리 부족으로 웹 화면을 내렸으면 다시 불러온다(그대로 두면 하얀 화면).
+              // 화면을 여러 장 쌓으면 아래에 깔린 화면이 내려질 수 있는데, 다시 보일 때 이것으로 살아난다.
+              onContentProcessDidTerminate={() => reloadCovered()}
+              // 안드로이드: 웹뷰는 기본으로 기기 글꼴 배율을 글자에 한 번 더 곱한다(textZoom). 배율은 웹의 --app-font-scale 하나로만
+              // 주므로 100으로 묶는다. 안 묶으면 글꼴 200%에서 글자는 4배·여백은 2배가 돼 칸을 넘쳤다(리뷰 지적, #46)
+              textZoom={100}
+              // 안드로이드: 두 손가락 확대는 켜 두고(setBuiltInZoomControls 기본값, #46) 화면의 +/- 확대 버튼은 기본값대로 숨긴다.
+              // 웹 화면 프로세스가 죽으면 웹뷰를 새로 만든다(그대로 두면 앱이 꺼진다)
+              onRenderProcessGone={() => reloadCovered(true)}
+              // 영상(선수 경기 상세 창의 MLB 하이라이트·공 영상): 아이폰은 창 안에서 틀고(끄면 시스템 전체화면으로 튄다),
+              // 안드로이드는 플레이어의 전체화면 버튼이 동작하게 한다.
+              // 공 영상은 ▶를 누른 뒤 서버에서 주소를 받아 와 자동 재생하므로, 누른 순간과 재생 사이가 끊겨도 틀게 둔다.
+              allowsInlineMediaPlayback
+              allowsFullscreenVideo
+              mediaPlaybackRequiresUserAction={false}
+              webviewDebuggingEnabled={__DEV__}
+              // 안드로이드: 웹이 맨 위에 있을 때만 당겨서 새로고침을 켠다(AndroidPullToRefresh). 아이폰은 웹뷰의 당겨서 새로고침이
+              // 스스로 맨 위를 알아서 받지 않는다(받으면 스크롤할 때마다 앱으로 신호가 온다)
+              onScroll={
+                Platform.OS === "android"
+                  ? ({ nativeEvent }: { nativeEvent: { contentOffset: { y: number } } }) =>
+                      setAtTop(nativeEvent.contentOffset.y <= 0)
+                  : undefined
               }
-              else if (message?.type === "open") openScreen(message.path);
-              else if (message?.type === "back") closeScreen();
-              else if (message?.type === "haptic") haptic(message.style);
-              else if (message?.type === "share") shareLink(message.url);
-            }}
-            // 불러오기를 새로 시작했다(다시 불러오기·당겨서 새로고침 포함). 지난 실패는 잊는다
-            onLoadStart={() => {
-              failed.current = false;
-            }}
-            // 못 불러왔다(오류 안내가 뜬다). onLoadEnd보다 먼저 온다
-            onError={() => {
-              failed.current = true;
-            }}
-            // ready를 보내지 못한 문서(오류 화면 등)도 다 불러오면 보여 준다
-            onLoadEnd={markReady}
-            renderLoading={renderNothing}
-            // 못 불러온 까닭(인터넷 끊김 / 그 밖)에 따라 안내 문구가 다르다
-            renderError={(domain, code, description) => (
-              <OfflineNotice
-                reason={offlineReason(domain, code, description)}
-                onRetry={() => reloadCovered()}
-                onBack={isRoot ? undefined : closeScreen}
-              />
-            )}
-            // iOS: 당겨서 새로고침, 아래 탭 막대만큼 자동 여백.
-            // 왼쪽 끝에서 밀기는 하위 화면이면 네이티브 스택이 화면을 닫는다. 그래서 웹뷰의 뒤로 밀기는 탭 첫 화면에서만 켠다
-            // (첫 화면 웹 안에서 필터를 바꾼 기록을 되돌릴 때).
-            pullToRefreshEnabled
-            allowsBackForwardNavigationGestures={isRoot}
-            contentInsetAdjustmentBehavior="automatic"
-            allowsLinkPreview={false}
-            decelerationRate="normal"
-            // iOS가 메모리 부족으로 웹 화면을 내렸으면 다시 불러온다(그대로 두면 하얀 화면).
-            // 화면을 여러 장 쌓으면 아래에 깔린 화면이 내려질 수 있는데, 다시 보일 때 이것으로 살아난다.
-            onContentProcessDidTerminate={() => reloadCovered()}
-            // 안드로이드: 웹뷰는 기본으로 기기 글꼴 배율을 글자에 한 번 더 곱한다(textZoom). 배율은 웹의 --app-font-scale 하나로만
-            // 주므로 100으로 묶는다. 안 묶으면 글꼴 200%에서 글자는 4배·여백은 2배가 돼 칸을 넘쳤다(리뷰 지적, #46)
-            textZoom={100}
-            // 안드로이드: 두 손가락 확대는 켜 두고(setBuiltInZoomControls 기본값, #46) 화면의 +/- 확대 버튼은 기본값대로 숨긴다.
-            // 웹 화면 프로세스가 죽으면 웹뷰를 새로 만든다(그대로 두면 앱이 꺼진다)
-            onRenderProcessGone={() => reloadCovered(true)}
-            // 영상(선수 경기 상세 창의 MLB 하이라이트·공 영상): 아이폰은 창 안에서 틀고(끄면 시스템 전체화면으로 튄다),
-            // 안드로이드는 플레이어의 전체화면 버튼이 동작하게 한다.
-            // 공 영상은 ▶를 누른 뒤 서버에서 주소를 받아 와 자동 재생하므로, 누른 순간과 재생 사이가 끊겨도 틀게 둔다.
-            allowsInlineMediaPlayback
-            allowsFullscreenVideo
-            mediaPlaybackRequiresUserAction={false}
-            webviewDebuggingEnabled={__DEV__}
-          />
+            />
+          </AndroidPullToRefresh>
         </View>
       ) : null}
       {/* 웹이 준비될 때까지 그 화면 모양의 회색 뼈대를 덮고, 준비되면 짧게 걷는다(토스처럼 빈 화면 대신 틀부터) */}
@@ -425,6 +469,50 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
         refocus={coverCount > 0}
       />
     </View>
+  );
+}
+
+/**
+ * 안드로이드에서만 웹뷰를 당겨서 새로고침 칸(ScrollView + RefreshControl, 안드로이드 SwipeRefreshLayout)으로 감싼다.
+ * react-native-webview의 당겨서 새로고침(pullToRefreshEnabled)은 아이폰 전용이라서다. 아이폰은 아무것도 감싸지 않는다.
+ * ScrollView는 내용이 칸 높이와 같아(contentContainerStyle flex 1) 스스로는 움직이지 않고, 스크롤은 웹뷰가 한다.
+ * 가로로 미는 손짓은 RN의 SwipeRefreshLayout이 가로채지 않는다(알약 줄 등). enabled가 false면 당겨도 반응하지 않는다
+ */
+function AndroidPullToRefresh({
+  children,
+  refreshing,
+  enabled,
+  onRefresh,
+  colors,
+  headerHeight,
+}: {
+  children: ReactNode;
+  refreshing: boolean;
+  enabled: boolean;
+  onRefresh: () => void;
+  colors: Colors;
+  /** 동그라미가 나오는 높이(웹 머리글 아래) */
+  headerHeight: number;
+}) {
+  if (Platform.OS !== "android") return children;
+  return (
+    <ScrollView
+      style={styles.fill}
+      contentContainerStyle={styles.fill}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          enabled={enabled}
+          onRefresh={onRefresh}
+          // 화살표는 웹의 진한 파랑, 동그라미 바탕은 카드 색(어두운 모드에서 흰 동그라미가 튀지 않게)
+          colors={[colors.accentInk]}
+          progressBackgroundColor={colors.surface}
+          progressViewOffset={headerHeight}
+        />
+      }
+    >
+      {children}
+    </ScrollView>
   );
 }
 

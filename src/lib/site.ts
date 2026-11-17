@@ -70,6 +70,8 @@ const APP_EVENT = "korleaguer:app";
  *   title은 문서 제목(document.title)이다. 앱이 화면 이름으로 쓴다(안드로이드 TalkBack이 새 화면 이름을 읽게).
  * - 기기 글자 크기 배율을 <html>의 CSS 변수 --app-font-scale로 넣는다(웹 globals.css가 앱 안 글자 크기에 쓴다).
  *   앱이 켜져 있는 동안 설정이 바뀌면 fontScaleScript로 다시 넣는다.
+ * - 안드로이드: 웹 안 창(<dialog>를 showModal로 연 것: 경기 상세·거론 구단)이 열리고 닫힐 때 앱에 {type:"modal", open}을 보낸다.
+ *   창이 열린 동안 앱이 당겨서 새로고침을 끈다. 웹 수정 없이 문서의 dialog[open]을 지켜본다(웹이 직접 보내도 같은 모양이다).
  * 마지막 `true;`는 react-native-webview가 요구하는 값(없으면 iOS에서 경고).
  */
 export function appBootScript(fontScale: number): string {
@@ -114,6 +116,17 @@ export function appBootScript(fontScale: number): string {
     }
     requestAnimationFrame(function () { requestAnimationFrame(ready); });
     setTimeout(ready, 500);
+    // 안드로이드 당겨서 새로고침은 페이지가 맨 위면, 창 안에서 위쪽을 보려고 손가락을 아래로 끄는 손짓도 가로챈다.
+    // 그래서 창이 열린 동안은 앱이 끄도록 알린다. 창은 사용자가 눌러야 열리므로 문서가 준비된 뒤부터 본다.
+    // 열린 창을 닫지 않고 지워도(화면 이동) 알 수 있게 노드 변화도 본다
+    if (platform !== "android") return;
+    var modalOpen = false;
+    new MutationObserver(function () {
+      var open = document.querySelector("dialog[open]") !== null;
+      if (open === modalOpen || !window.ReactNativeWebView) return;
+      modalOpen = open;
+      window.ReactNativeWebView.postMessage(JSON.stringify({ type: "modal", open: open }));
+    }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["open"] });
   });
 })();
 true;`;
@@ -179,7 +192,9 @@ export type WebMessage =
   /** 손끝 진동을 울려 달라(내 선수 넣기 등, korleaguer-web src/lib/app.ts). features에 "haptic"이 있는 앱에만 온다 */
   | { type: "haptic"; style: HapticStyle }
   /** 이 화면을 공유해 달라(웹 머리글의 공유 버튼, korleaguer-web ShareButton). url은 우리 사이트 주소만 */
-  | { type: "share"; url: string; title: string };
+  | { type: "share"; url: string; title: string }
+  /** 웹 안 창(dialog)이 열렸다·닫혔다(appBootScript, 안드로이드만) → 열린 동안 당겨서 새로고침을 끈다 */
+  | { type: "modal"; open: boolean };
 
 /** 웹 layout의 title.template("%s · KOR Leaguer")이 화면 제목 뒤에 붙이는 사이트 이름 */
 const TITLE_SUFFIX = /\s*·\s*KOR Leaguer\s*$/;
@@ -199,17 +214,19 @@ export function parseWebMessage(data: string): WebMessage | null {
   try {
     const message: unknown = JSON.parse(data);
     if (typeof message !== "object" || message === null) return null;
-    const { type, path, style, url, title } = message as {
+    const { type, path, style, url, title, open } = message as {
       type?: unknown;
       path?: unknown;
       style?: unknown;
       url?: unknown;
       title?: unknown;
+      open?: unknown;
     };
     if (type === "ready") return { type, title: screenTitle(title) };
     if (type === "back") return { type };
     if (type === "open" && isSitePath(path)) return { type, path };
     if (type === "haptic" && isHapticStyle(style)) return { type, style };
+    if (type === "modal" && typeof open === "boolean") return { type, open };
     // 다른 사이트 주소를 우리 앱 이름으로 공유하게 두지 않는다
     if (type === "share" && typeof url === "string" && isOwnSite(url)) {
       return { type, url, title: typeof title === "string" ? title.slice(0, 200) : "" };

@@ -2,8 +2,10 @@
 // 모양·글자·색은 웹의 오류 화면(korleaguer-web StateNotice)과 같게: 흰 카드에 큰 이모지 하나 + 제목 + 설명 + 회색 알약 버튼(토스처럼).
 // 버튼은 파랗게 칠하지 않는다(웹 DESIGN.md The One Blue Rule, korleaguer-web#200). 같은 안내가 앱과 웹에서 다르게 보이지 않게.
 // 하위 화면이면 웹 머리글(뒤로 화살표)이 없으므로 '뒤로'도 둔다. 이름은 뼈대 머리글의 '뒤로'(LoadingSkeleton)와 같다.
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useRef } from "react";
+import { Pressable, StyleSheet, Text, View, type HostInstance } from "react-native";
 
+import { useAccessibilityFocus } from "@/lib/a11y";
 import type { OfflineReason } from "@/lib/site";
 import { useColors } from "@/lib/theme";
 
@@ -33,6 +35,11 @@ export default function OfflineNotice({
   onBack?: () => void;
 }) {
   const colors = useColors();
+  // 안내가 뜨면 화면 낭독기 초점을 제목으로 옮겨 바로 읽게 한다(웹 StateNotice의 role="alert"와 같은 일).
+  // 그러지 않으면 뼈대가 걷히며 초점이 사라져, 화면을 못 보는 사람은 못 불러온 줄 모른다.
+  // 다시 불러오기가 또 실패하면 안내가 새로 그려지므로 실패할 때마다 한 번씩 읽는다
+  const titleRef = useRef<HostInstance>(null);
+  useAccessibilityFocus(titleRef);
   return (
     <View style={[StyleSheet.absoluteFill, styles.wrap, { backgroundColor: colors.background }]}>
       <View style={[styles.card, { backgroundColor: colors.surface }]}>
@@ -45,7 +52,12 @@ export default function OfflineNotice({
         >
           📡
         </Text>
-        <Text accessibilityRole="header" maxFontSizeMultiplier={MAX_SCALE} style={[styles.title, { color: colors.foreground }]}>
+        <Text
+          ref={titleRef}
+          accessibilityRole="header"
+          maxFontSizeMultiplier={MAX_SCALE}
+          style={[styles.title, { color: colors.foreground }]}
+        >
           화면을 불러오지 못했어요
         </Text>
         <Text maxFontSizeMultiplier={MAX_SCALE} style={[styles.body, { color: colors.muted }]}>

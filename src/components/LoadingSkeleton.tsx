@@ -73,8 +73,9 @@ export default function LoadingSkeleton({ kind, colors, done, top, onBack, anima
   // '뒤로'만은 웹 AppBackButton처럼 글자 배율과 상관없이 44로 둔다(korleaguer-web#264)
   const { fontScale, width } = useWindowDimensions();
   const s = appFontScale(fontScale);
-  // 웹 머리글은 384px 이하 좁은 휴대폰(아이폰 SE·미니, 안드로이드 360dp 등)에서 'KOR Leaguer' 글자를 숨기고 로고 그림만 둔다(max-[24rem]:sr-only)
-  const showWordmark = width > 384;
+  // 웹 머리글은 폭이 384px(24rem)보다 좁은 휴대폰(아이폰 SE·미니 375, 안드로이드 360dp 등)에서 'KOR Leaguer' 글자를 숨기고
+  // 로고 그림만 둔다(max-[24rem]:sr-only, 운영 CSS로는 `not all and (min-width: 24rem)`). 폭이 꼭 384면 웹은 글자를 보인다
+  const showWordmark = width >= 384;
   const bodyRef = useRef<HostInstance>(null);
   useAccessibilityFocus(bodyRef, refocus && !done);
 

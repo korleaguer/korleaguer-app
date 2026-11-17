@@ -3,8 +3,19 @@
 // 웹이 준비되면 짧게 사라지고, 그 자리에 같은 모양의 웹 머리글이 이어서 보인다.
 // 크기·여백은 웹(korleaguer-web)의 SiteHeader(높이 56, 좌우 16), main(좌우 12, 위 16), 카드(모서리 16)를 따른다.
 import { useEffect, useState } from "react";
-import { AccessibilityInfo, Animated, Image, Pressable, StyleSheet, Text, View, type DimensionValue } from "react-native";
+import {
+  AccessibilityInfo,
+  Animated,
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+  type DimensionValue,
+} from "react-native";
 
+import { appFontScale } from "@/lib/site";
 import type { Colors } from "@/lib/theme";
 
 // 그림 파일은 require로 불러온다(이미지 타입 선언 파일 expo-env.d.ts는 저장소에 없어서 import는 타입 검사가 못 찾는다)
@@ -44,6 +55,13 @@ export default function LoadingSkeleton({ kind, colors, done, top, onBack, anima
   const [fade] = useState(() => new Animated.Value(1));
   const [pulse] = useState(() => new Animated.Value(1));
   const [gone, setGone] = useState(false);
+  // 큰 글씨: 웹은 앱이 알려 준 배율(--app-font-scale, 0.85~2배)로 rem을 키워 머리글 높이·여백·로고·글자를 함께 키운다(#46).
+  // 뼈대 머리글도 같은 배율로 그려야 걷힐 때 웹 머리글과 겹친다. 고정 57이면 2배에서 웹 머리글(113)의 절반이라 아래 선이 튀었다.
+  // '뒤로'만은 웹 AppBackButton처럼 글자 배율과 상관없이 44로 둔다(korleaguer-web#264)
+  const { fontScale, width } = useWindowDimensions();
+  const s = appFontScale(fontScale);
+  // 웹 머리글은 384px 이하 좁은 휴대폰(아이폰 SE·미니, 안드로이드 360dp 등)에서 'KOR Leaguer' 글자를 숨기고 로고 그림만 둔다(max-[24rem]:sr-only)
+  const showWordmark = width > 384;
 
   // 회색 상자가 은은하게 깜빡인다(웹 LoadingBlock의 animate-pulse처럼). 기기의 '동작 줄이기'가 켜져 있으면 가만히 둔다
   useEffect(() => {
@@ -79,7 +97,19 @@ export default function LoadingSkeleton({ kind, colors, done, top, onBack, anima
       pointerEvents={done ? "none" : "auto"}
       style={[StyleSheet.absoluteFill, { top, opacity: fade, backgroundColor: colors.background }]}
     >
-      <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.line }]}>
+      <View
+        style={[
+          styles.header,
+          {
+            // 웹 h-14(3.5rem) + 아래 1px 선, px-4(1rem), gap-3(0.75rem). rem이라 배율만큼 커진다
+            height: 56 * s + 1,
+            paddingHorizontal: 16 * s,
+            gap: 12 * s,
+            backgroundColor: colors.surface,
+            borderBottomColor: colors.line,
+          },
+        ]}
+      >
         {onBack ? (
           <Pressable
             onPress={onBack}
@@ -91,12 +121,19 @@ export default function LoadingSkeleton({ kind, colors, done, top, onBack, anima
           </Pressable>
         ) : null}
         <View style={styles.logo}>
-          {/* 웹 머리글의 로고 상자(혜성 공)와 같은 그림. scripts/brand-assets.mjs가 만든다 */}
-          <Image source={LOGO_MARK} style={styles.logoBox} accessibilityIgnoresInvertColors />
-          {/* 웹 머리글 글자처럼 기기 글자 크기를 2배까지만 따른다(#46) */}
-          <Text maxFontSizeMultiplier={2} style={[styles.logoText, { color: colors.foreground }]}>
-            KOR Leaguer
-          </Text>
+          {/* 웹 머리글의 로고 상자(혜성 공)와 같은 그림. scripts/brand-assets.mjs가 만든다. 웹 size-[1.625rem] */}
+          <Image source={LOGO_MARK} style={{ width: 26 * s, height: 26 * s }} accessibilityIgnoresInvertColors />
+          {/* 웹 text-heading(17px, 굵기 800) + 자간 -0.03em. 크기는 위 배율 s로 직접 키운다:
+              기기 배율을 한 번 더 곱하지 않게 allowFontScaling을 끈다(그래도 기기 글자 크기는 s로 따른다) */}
+          {showWordmark ? (
+            <Text
+              allowFontScaling={false}
+              numberOfLines={1}
+              style={[styles.logoText, { fontSize: 17 * s, letterSpacing: -0.51 * s, color: colors.foreground }]}
+            >
+              KOR Leaguer
+            </Text>
+          ) : null}
         </View>
       </View>
       <Animated.View
@@ -235,14 +272,11 @@ function ListShape({ c }: { c: Colors }) {
 }
 
 const styles = StyleSheet.create({
-  // 웹 SiteHeader: 높이 56 + 아래 1px 선, 좌우 16, 사이 12
+  // 웹 SiteHeader. 높이·좌우 여백·사이 간격은 글자 배율을 따라 위에서 정한다(보통 크기면 57·16·12)
   header: {
-    height: 57,
     borderBottomWidth: 1,
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 16,
-    gap: 12,
   },
   // 웹 AppBackButton: 누르는 자리 44, 화살표가 머리글 왼쪽 여백 선에 오게 왼쪽으로 당긴다
   back: {
@@ -264,9 +298,9 @@ const styles = StyleSheet.create({
     borderRadius: 1,
     transform: [{ rotate: "45deg" }],
   },
+  // 웹 gap-[7px]는 px라 배율과 상관없이 7
   logo: { flexDirection: "row", alignItems: "center", gap: 7 },
-  logoBox: { width: 26, height: 26 },
-  logoText: { fontSize: 18, fontWeight: "800", letterSpacing: -0.54 },
+  logoText: { fontWeight: "800" },
   // 웹 main: 좌우 12, 위 16
   body: { paddingHorizontal: 12, paddingTop: 16 },
   card: { borderRadius: 16 },

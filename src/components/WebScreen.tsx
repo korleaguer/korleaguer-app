@@ -4,6 +4,7 @@ import { router, useFocusEffect, useNavigation } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  AccessibilityInfo,
   AppState,
   BackHandler,
   Linking,
@@ -143,6 +144,8 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
   const failed = useRef(false);
   // 웹뷰를 감싼 칸. 화면 낭독기 초점을 웹으로 옮길 때 쓴다
   const webArea = useRef<HostInstance>(null);
+  // 이 화면 이름을 소리로 알렸나(안드로이드, 아래 ready 메시지). 화면마다 처음 뜰 때 한 번만
+  const titleAnnounced = useRef(false);
 
   // 화면 낭독기: 웹이 뜨면 초점을 웹(첫 요소)으로 옮긴다. 그대로 두면 VoiceOver가 곧 사라질 뼈대를 읽다가,
   // 뼈대가 걷히는 순간 초점이 엉뚱한 곳으로 튄다. 처음 뜰 때(다시 불러와 뜰 때 포함)만 옮기고,
@@ -345,6 +348,17 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
                 // 우리 웹이 떴다(오류 화면이 아니다). 이제부터 웹뷰 주소는 고정하고, 새 주소는 navigate로 알린다
                 setLoadedPath((loaded) => loaded ?? wantedPath);
                 webview.current?.injectJavaScript(fontScaleScript(fontScaleNow.current));
+                if (message.title) {
+                  // 네이티브 화면에도 웹 화면 이름을 단다(머리글은 웹이 그려서 보이지는 않는다)
+                  navigation.setOptions({ title: message.title });
+                  // 안드로이드 TalkBack은 웹뷰 화면이 새로 쌓여도 화면 이름을 읽지 않는다. 새로 쌓은 화면이 처음 뜰 때 한 번 소리로 알린다.
+                  // 보이는 중일 때만(그사이 다른 화면으로 갔으면 엉뚱한 때 들린다). 탭 첫 화면은 탭 막대가 탭 이름을 읽고,
+                  // 아이폰은 VoiceOver 초점이 웹 첫 요소로 옮겨 가며 읽으므로(위 effect) 알리지 않는다(두 번 읽히지 않게)
+                  if (Platform.OS === "android" && !isRoot && active.current && !failed.current && !titleAnnounced.current) {
+                    titleAnnounced.current = true;
+                    AccessibilityInfo.announceForAccessibility(message.title);
+                  }
+                }
               }
               else if (message?.type === "open") openScreen(message.path);
               else if (message?.type === "back") closeScreen();

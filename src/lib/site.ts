@@ -66,7 +66,8 @@ const APP_EVENT = "korleaguer:app";
  *   React(Next.js 링크)보다 먼저 받도록 window의 capture 단계에서 듣고, 가로챈 클릭은 웹으로 내려보내지 않는다.
  * - 화면 확대(두 손가락 벌리기)는 막지 않는다. 글자를 키워도 안 보이는 사람이 확대해 볼 수 있어야 한다(WCAG 1.4.4, #46).
  *   웹의 viewport 설정을 그대로 쓰고, 두 번 탭 확대는 웹이 막는다(touch-action: manipulation, korleaguer-web#264).
- * - 문서의 글과 틀이 준비되고(DOMContentLoaded) 화면에 한 번 그려지면 앱에 {type:"ready"}를 보낸다(WebMessage).
+ * - 문서의 글과 틀이 준비되고(DOMContentLoaded) 화면에 한 번 그려지면 앱에 {type:"ready", title}을 보낸다(WebMessage).
+ *   title은 문서 제목(document.title)이다. 앱이 화면 이름으로 쓴다(안드로이드 TalkBack이 새 화면 이름을 읽게).
  * - 기기 글자 크기 배율을 <html>의 CSS 변수 --app-font-scale로 넣는다(웹 globals.css가 앱 안 글자 크기에 쓴다).
  *   앱이 켜져 있는 동안 설정이 바뀌면 fontScaleScript로 다시 넣는다.
  * 마지막 `true;`는 react-native-webview가 요구하는 값(없으면 iOS에서 경고).
@@ -109,7 +110,7 @@ export function appBootScript(fontScale: number): string {
     function ready() {
       if (sent || !window.ReactNativeWebView) return;
       sent = true;
-      window.ReactNativeWebView.postMessage(JSON.stringify({ type: "ready" }));
+      window.ReactNativeWebView.postMessage(JSON.stringify({ type: "ready", title: document.title }));
     }
     requestAnimationFrame(function () { requestAnimationFrame(ready); });
     setTimeout(ready, 500);
@@ -169,8 +170,8 @@ export type AppEvent =
 
 /** 웹뷰 안 스크립트가 앱으로 보내는 메시지(window.ReactNativeWebView.postMessage, JSON 문자열) */
 export type WebMessage =
-  /** 첫 화면의 글과 틀이 준비됐다(appBootScript) */
-  | { type: "ready" }
+  /** 첫 화면의 글과 틀이 준비됐다(appBootScript). title은 화면 이름(문서 제목에서 사이트 이름을 뺀 것, 없으면 undefined) */
+  | { type: "ready"; title?: string }
   /** 같은 사이트의 다른 화면 링크를 눌렀다(appBootScript) → 새 화면으로 쌓는다 */
   | { type: "open"; path: string }
   /** 웹의 '뒤로' 버튼(korleaguer-web AppBackButton)을 눌렀다 → 이 화면을 닫는다 */
@@ -179,6 +180,19 @@ export type WebMessage =
   | { type: "haptic"; style: HapticStyle }
   /** 이 화면을 공유해 달라(웹 머리글의 공유 버튼, korleaguer-web ShareButton). url은 우리 사이트 주소만 */
   | { type: "share"; url: string; title: string };
+
+/** 웹 layout의 title.template("%s · KOR Leaguer")이 화면 제목 뒤에 붙이는 사이트 이름 */
+const TITLE_SUFFIX = /\s*·\s*KOR Leaguer\s*$/;
+
+/**
+ * 문서 제목("이정후 2026 기록 · KOR Leaguer")에서 화면 이름("이정후 2026 기록")만 꺼낸다. 홈은 "KOR Leaguer" 그대로.
+ * 낭독기가 읽기 좋게 뒤의 사이트 이름을 빼고, 웹이 보낸 값이라 길이를 자른다. 비었으면 undefined
+ */
+function screenTitle(title: unknown): string | undefined {
+  if (typeof title !== "string") return undefined;
+  const name = title.replace(TITLE_SUFFIX, "").trim().slice(0, 200);
+  return name || undefined;
+}
 
 /** 앱이 모르는 모양이면 null */
 export function parseWebMessage(data: string): WebMessage | null {
@@ -192,7 +206,8 @@ export function parseWebMessage(data: string): WebMessage | null {
       url?: unknown;
       title?: unknown;
     };
-    if (type === "ready" || type === "back") return { type };
+    if (type === "ready") return { type, title: screenTitle(title) };
+    if (type === "back") return { type };
     if (type === "open" && isSitePath(path)) return { type, path };
     if (type === "haptic" && isHapticStyle(style)) return { type, style };
     // 다른 사이트 주소를 우리 앱 이름으로 공유하게 두지 않는다

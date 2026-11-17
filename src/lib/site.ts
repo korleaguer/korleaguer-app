@@ -42,12 +42,14 @@ const appVersion = Constants.expoConfig?.version ?? "0";
  * - "stack": 하위 화면(선수 페이지 등)을 네이티브 화면으로 쌓는다. 웹의 '뒤로' 버튼은 앱에 {type:"back"}을 보낸다.
  * - "news-tab": 아래 탭에 '뉴스'(/news)가 있다. 웹은 /news를 탭 첫 화면으로 보고('뒤로' 없음), 앱이 보내는
  *   {type:"navigate"}로 그 탭의 주소를 바꾼다(korleaguer-web#206).
+ * - "records-tab": 아래 탭 4번째가 '기록'(/records)이고 '내 선수'(/my)는 탭이 아니다(#45). 웹은 /my를 쌓인 화면으로 보고
+ *   '뒤로' 버튼을 보인다(korleaguer-web#267). 이 값이 없는 앱(4번째 탭이 /my)에서는 /my가 탭 첫 화면이다.
  */
-const APP_FEATURES = ["stack", "haptic", "share", "news-tab"] as const;
+const APP_FEATURES = ["stack", "haptic", "share", "news-tab", "records-tab"] as const;
 
 /**
  * 웹뷰가 보내는 User-Agent 끝에 붙는 이름. 웹 서버 기록에서 앱 접속과 앱 기능을 구분할 때 쓴다.
- * 예: "... Mobile/15E148 KORLeaguerApp/0.2.0 (ios; stack)"
+ * 예: "... Mobile/15E148 KORLeaguerApp/0.2.0 (ios; stack; haptic; share; news-tab; records-tab)"
  */
 export const APP_USER_AGENT = `KORLeaguerApp/${appVersion} (${[Platform.OS, ...APP_FEATURES].join("; ")})`;
 
@@ -62,7 +64,8 @@ const APP_EVENT = "korleaguer:app";
  * - 같은 사이트의 다른 화면으로 가는 링크를 누르면 웹 안에서 바꾸지 않고 앱에 {type:"open", path}를 보낸다.
  *   앱이 그 화면을 새 네이티브 화면으로 밀어 넣는다. 같은 주소에서 ?·# 뒤만 바뀌는 링크(필터 등)는 웹이 그대로 처리한다.
  *   React(Next.js 링크)보다 먼저 받도록 window의 capture 단계에서 듣고, 가로챈 클릭은 웹으로 내려보내지 않는다.
- * - 화면 확대(두 손가락 벌리기) 막기: 앱처럼 보이게. 웹 자체의 viewport 설정은 그대로 둔다.
+ * - 화면 확대(두 손가락 벌리기)는 막지 않는다. 글자를 키워도 안 보이는 사람이 확대해 볼 수 있어야 한다(WCAG 1.4.4, #46).
+ *   웹의 viewport 설정을 그대로 쓰고, 두 번 탭 확대는 웹이 막는다(touch-action: manipulation, korleaguer-web#264).
  * - 문서의 글과 틀이 준비되고(DOMContentLoaded) 화면에 한 번 그려지면 앱에 {type:"ready"}를 보낸다(WebMessage).
  * - 기기 글자 크기 배율을 <html>의 CSS 변수 --app-font-scale로 넣는다(웹 globals.css가 앱 안 글자 크기에 쓴다).
  *   앱이 켜져 있는 동안 설정이 바뀌면 fontScaleScript로 다시 넣는다.
@@ -99,8 +102,6 @@ export function appBootScript(fontScale: number): string {
     window.ReactNativeWebView.postMessage(JSON.stringify({ type: "open", path: url.pathname + url.search + url.hash }));
   }, true);
   document.addEventListener("DOMContentLoaded", function () {
-    var meta = document.querySelector('meta[name="viewport"]');
-    if (meta) meta.setAttribute("content", "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no");
     // 글과 틀이 준비됐다고 앱에 알린다. 사진·로고를 다 받을 때까지(load) 기다리지 않고 바로 화면을 보여 주려고.
     // 문서가 준비된 순간에는 아직 화면에 그려지지 않았다. 바로 알리면 앱이 회색 뼈대를 걷은 뒤 빈 화면이 잠깐 보인다.
     // 그래서 한 번 그려진 뒤(그리기 차례 두 번)에 알린다. 그리기가 멈춰 있으면(화면이 안 보일 때) 0.5초 뒤에 알린다.
@@ -119,10 +120,12 @@ true;`;
 
 /**
  * 기기 글자 크기 설정(아이폰 '더 큰 텍스트', 안드로이드 글꼴 크기)의 배율을 웹에 쓸 값으로.
- * 기본은 1. 너무 크면 화면이 깨져서 1.5배까지(375pt 폭 아이폰에서도 머리글·카드가 넘치지 않는 한도), 너무 작으면 읽기 어려워 0.85배까지만 따른다.
+ * 기본은 1. 2배까지 따른다(WCAG 1.4.4 200%, #46. 웹이 2배에서 넘치는 줄을 접는다, korleaguer-web#264).
+ * 그보다 크면(아이폰 '더 큰 텍스트' 최대 약 3배) 한 줄에 몇 글자 못 들어가 화면이 깨지므로 2배에서 멈추고,
+ * 더 크게 보려면 두 손가락으로 확대한다. 너무 작으면 읽기 어려워 0.85배까지만 따른다.
  */
 export function appFontScale(fontScale: number): number {
-  const clamped = Math.min(1.5, Math.max(0.85, Number.isFinite(fontScale) ? fontScale : 1));
+  const clamped = Math.min(2, Math.max(0.85, Number.isFinite(fontScale) ? fontScale : 1));
   return Math.round(clamped * 100) / 100;
 }
 

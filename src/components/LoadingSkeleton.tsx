@@ -93,7 +93,10 @@ export default function LoadingSkeleton({ kind, colors, done, top, onBack, anima
         <View style={styles.logo}>
           {/* 웹 머리글의 로고 상자(혜성 공)와 같은 그림. scripts/brand-assets.mjs가 만든다 */}
           <Image source={LOGO_MARK} style={styles.logoBox} accessibilityIgnoresInvertColors />
-          <Text style={[styles.logoText, { color: colors.foreground }]}>KOR Leaguer</Text>
+          {/* 웹 머리글 글자처럼 기기 글자 크기를 2배까지만 따른다(#46) */}
+          <Text maxFontSizeMultiplier={2} style={[styles.logoText, { color: colors.foreground }]}>
+            KOR Leaguer
+          </Text>
         </View>
       </View>
       <Animated.View

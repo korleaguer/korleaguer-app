@@ -119,13 +119,19 @@ true;`;
 }
 
 /**
+ * 글자 배율 상한. 웹에 알리는 배율(appFontScale)도, 앱이 직접 그리는 글(오류·늦은 불러오기 안내의
+ * maxFontSizeMultiplier)도 여기까지만 따른다. 같은 안내가 앱과 웹에서 다른 크기로 보이지 않게
+ */
+export const MAX_FONT_SCALE = 2;
+
+/**
  * 기기 글자 크기 설정(아이폰 '더 큰 텍스트', 안드로이드 글꼴 크기)의 배율을 웹에 쓸 값으로.
  * 기본은 1. 2배까지 따른다(WCAG 1.4.4 200%, #46. 웹이 2배에서 넘치는 줄을 접는다, korleaguer-web#264).
  * 그보다 크면(아이폰 '더 큰 텍스트' 최대 약 3배) 한 줄에 몇 글자 못 들어가 화면이 깨지므로 2배에서 멈추고,
  * 더 크게 보려면 두 손가락으로 확대한다. 너무 작으면 읽기 어려워 0.85배까지만 따른다.
  */
 export function appFontScale(fontScale: number): number {
-  const clamped = Math.min(2, Math.max(0.85, Number.isFinite(fontScale) ? fontScale : 1));
+  const clamped = Math.min(MAX_FONT_SCALE, Math.max(0.85, Number.isFinite(fontScale) ? fontScale : 1));
   return Math.round(clamped * 100) / 100;
 }
 

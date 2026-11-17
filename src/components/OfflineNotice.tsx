@@ -5,8 +5,9 @@
 import { useRef } from "react";
 import { Pressable, StyleSheet, Text, View, type HostInstance } from "react-native";
 
+import PillButton from "@/components/PillButton";
 import { useAccessibilityFocus } from "@/lib/a11y";
-import type { OfflineReason } from "@/lib/site";
+import { MAX_FONT_SCALE, type OfflineReason } from "@/lib/site";
 import { useColors } from "@/lib/theme";
 
 /**
@@ -17,12 +18,6 @@ const DETAIL: Record<OfflineReason, string> = {
   offline: "인터넷 연결을 확인하고 다시 불러와 주세요.",
   server: "잠시 뒤 다시 불러와 주세요.",
 };
-
-/**
- * 기기 글자 크기를 따르되 웹과 같이 2배까지만(웹 appFontScale 상한, #46). 그보다 크면(아이폰 최대 약 3배)
- * 버튼 글자가 버튼 밖으로 잘렸다
- */
-const MAX_SCALE = 2;
 
 export default function OfflineNotice({
   reason,
@@ -46,7 +41,7 @@ export default function OfflineNotice({
         {/* 이모지는 그림이라 화면 낭독기는 건너뛴다 */}
         <Text
           style={styles.emoji}
-          maxFontSizeMultiplier={MAX_SCALE}
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
         >
@@ -55,27 +50,15 @@ export default function OfflineNotice({
         <Text
           ref={titleRef}
           accessibilityRole="header"
-          maxFontSizeMultiplier={MAX_SCALE}
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
           style={[styles.title, { color: colors.foreground }]}
         >
           화면을 불러오지 못했어요
         </Text>
-        <Text maxFontSizeMultiplier={MAX_SCALE} style={[styles.body, { color: colors.muted }]}>
+        <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={[styles.body, { color: colors.muted }]}>
           {DETAIL[reason]}
         </Text>
-        <Pressable
-          accessibilityRole="button"
-          onPress={onRetry}
-          // 웹 stateActionClass: surface-2 바탕, 누르면 line(hover:bg-line), .press처럼 살짝 작아진다
-          style={({ pressed }) => [
-            styles.button,
-            { backgroundColor: pressed ? colors.line : colors.surface2, transform: [{ scale: pressed ? 0.96 : 1 }] },
-          ]}
-        >
-          <Text maxFontSizeMultiplier={MAX_SCALE} style={[styles.buttonText, { color: colors.foreground }]}>
-            다시 불러오기
-          </Text>
-        </Pressable>
+        <PillButton label="다시 불러오기" onPress={onRetry} style={styles.retry} />
         {onBack && (
           <Pressable
             accessibilityRole="button"
@@ -84,7 +67,7 @@ export default function OfflineNotice({
             style={({ pressed }) => [styles.link, { opacity: pressed ? 0.6 : 1 }]}
           >
             {/* 웹의 파란 글자(링크)는 진한 파랑(--accent-ink)이다 */}
-            <Text maxFontSizeMultiplier={MAX_SCALE} style={[styles.linkText, { color: colors.accentInk }]}>
+            <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={[styles.linkText, { color: colors.accentInk }]}>
               뒤로
             </Text>
           </Pressable>
@@ -103,10 +86,8 @@ const styles = StyleSheet.create({
   title: { marginTop: 16, fontSize: 17, lineHeight: 22, fontWeight: "800", letterSpacing: -0.34, textAlign: "center" },
   // 웹 text-body: 15px, 줄 1.5
   body: { marginTop: 6, fontSize: 15, lineHeight: 22.5, textAlign: "center" },
-  // 높이는 웹 StateNotice 버튼처럼 44px부터, 글자가 커지면 따라 늘어난다(고정 40px이면 큰 글씨에서 글자가 잘렸다)
-  button: { marginTop: 20, minHeight: 44, borderRadius: 999, paddingHorizontal: 20, paddingVertical: 8, justifyContent: "center" },
-  // 웹 text-button: 15px, 굵기 600, 줄 20px
-  buttonText: { fontSize: 15, lineHeight: 20, fontWeight: "600" },
+  // 웹 StateNotice 버튼 자리(mt-5)
+  retry: { marginTop: 20 },
   link: { marginTop: 8, paddingHorizontal: 16, paddingVertical: 10 },
   linkText: { fontSize: 15, fontWeight: "600" },
 });

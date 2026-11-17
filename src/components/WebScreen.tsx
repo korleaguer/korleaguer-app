@@ -49,6 +49,19 @@ type AppWebView = WebView<object>;
  */
 const REFRESH_AFTER_BACKGROUND_MS = 60_000;
 
+/**
+ * 웹이 이만큼 넘게 안 뜨면 회색 뼈대에 '오래 걸리고 있어요' + '다시 불러오기'를 보인다.
+ * 10초가 넘으면 사람은 기다리기를 그만두고 다른 일을 한다(NN/g 응답 시간 한계). 실폰에서 새 화면은 보통 1초 안에 뜬다
+ */
+const SLOW_LOAD_MS = 10_000;
+
+/**
+ * 웹뷰를 다시 불러오는 동안(reload) react-native-webview가 그리는 화면. 기본값은 흰 바탕에 빙글이인데
+ * 어두운 모드에서도 흰색이고, 웹이 그려진 뒤에도 사진까지 다 받을 때(load)까지 덮어 몇십 초씩 가렸다.
+ * 다시 불러올 때는 앱이 회색 뼈대로 덮으므로(reloadCovered) 아무것도 그리지 않는다
+ */
+const renderNothing = () => <></>;
+
 /** 앱 안에서 그대로 열어도 되는 주소(빈 문서, 웹이 만든 임시 주소) */
 const INTERNAL_SCHEMES = /^(about|data|blob|javascript):/i;
 
@@ -118,7 +131,7 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
   const active = useRef(false);
   // 처음 보일 때 웹뷰를 만든다. 앱을 켜자마자 세 탭이 한꺼번에 웹을 불러오지 않게.
   const [started, setStarted] = useState(false);
-  // 첫 화면의 글과 틀이 준비됐나. 준비 전에는 그 화면 모양의 회색 뼈대(LoadingSkeleton)를 덮는다.
+  // 글과 틀이 준비됐나. 준비 전에는 그 화면 모양의 회색 뼈대(LoadingSkeleton)를 덮는다. 다시 불러오기(reloadCovered)로 다시 덮으면 false로 돌아간다.
   // react-native-webview의 startInLoadingState는 사진·로고까지 다 받은 뒤(load)에야 걷혀서,
   // 이미지 서버가 느리면 다 그려진 화면을 몇십 초씩 가린다(시뮬레이터에서 실제로 약 40초).
   const [ready, setReady] = useState(false);
@@ -153,6 +166,29 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
   }, [fontScale]);
   // 이 값을 바꾸면 웹뷰를 새로 만든다(안드로이드에서 웹 화면을 그리던 프로세스가 죽었을 때)
   const [generation, setGeneration] = useState(0);
+  // 뼈대를 몇 번 다시 덮었나. 다시 불러오기마다 늘려 뼈대를 처음 상태(불투명·깜빡임)로 새로 그린다
+  const [coverCount, setCoverCount] = useState(0);
+  // 웹이 오래(SLOW_LOAD_MS 넘게) 안 뜬다. 뼈대에 안내와 '다시 불러오기'를 보인다.
+  // 덮을 때마다(처음 보일 때, 다시 불러올 때) 처음부터 다시 잰다. 웹이 뜨면(ready) 멈춘다
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!started || ready) return;
+    const timer = setTimeout(() => setSlow(true), SLOW_LOAD_MS);
+    return () => clearTimeout(timer);
+  }, [started, ready, coverCount]);
+
+  /**
+   * 웹을 처음부터 다시 불러오고, 그동안 회색 뼈대를 다시 덮는다(처음 열 때와 같이. 오래 걸리면 다시 안내).
+   * 오류 안내·늦은 불러오기 안내의 '다시 불러오기'와 웹 화면 프로세스가 죽었을 때 쓴다.
+   * recreate면 웹뷰를 새로 만든다(안드로이드에서 웹 화면 프로세스가 죽었을 때. 그대로 두면 앱이 꺼진다)
+   */
+  const reloadCovered = useCallback((recreate = false) => {
+    setReady(false);
+    setSlow(false);
+    setCoverCount((n) => n + 1);
+    if (recreate) setGeneration((n) => n + 1);
+    else webview.current?.reload();
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -325,13 +361,12 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
             }}
             // ready를 보내지 못한 문서(오류 화면 등)도 다 불러오면 보여 준다
             onLoadEnd={markReady}
+            renderLoading={renderNothing}
             // 못 불러온 까닭(인터넷 끊김 / 그 밖)에 따라 안내 문구가 다르다
             renderError={(domain, code, description) => (
               <OfflineNotice
                 reason={offlineReason(domain, code, description)}
-                onRetry={() => {
-                  webview.current?.reload();
-                }}
+                onRetry={() => reloadCovered()}
                 onBack={isRoot ? undefined : closeScreen}
               />
             )}
@@ -345,13 +380,13 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
             decelerationRate="normal"
             // iOS가 메모리 부족으로 웹 화면을 내렸으면 다시 불러온다(그대로 두면 하얀 화면).
             // 화면을 여러 장 쌓으면 아래에 깔린 화면이 내려질 수 있는데, 다시 보일 때 이것으로 살아난다.
-            onContentProcessDidTerminate={() => webview.current?.reload()}
+            onContentProcessDidTerminate={() => reloadCovered()}
             // 안드로이드: 웹뷰는 기본으로 기기 글꼴 배율을 글자에 한 번 더 곱한다(textZoom). 배율은 웹의 --app-font-scale 하나로만
             // 주므로 100으로 묶는다. 안 묶으면 글꼴 200%에서 글자는 4배·여백은 2배가 돼 칸을 넘쳤다(리뷰 지적, #46)
             textZoom={100}
             // 안드로이드: 두 손가락 확대는 켜 두고(setBuiltInZoomControls 기본값, #46) 화면의 +/- 확대 버튼은 기본값대로 숨긴다.
             // 웹 화면 프로세스가 죽으면 웹뷰를 새로 만든다(그대로 두면 앱이 꺼진다)
-            onRenderProcessGone={() => setGeneration((n) => n + 1)}
+            onRenderProcessGone={() => reloadCovered(true)}
             // 영상(선수 경기 상세 창의 MLB 하이라이트·공 영상): 아이폰은 창 안에서 틀고(끄면 시스템 전체화면으로 튄다),
             // 안드로이드는 플레이어의 전체화면 버튼이 동작하게 한다.
             // 공 영상은 ▶를 누른 뒤 서버에서 주소를 받아 와 자동 재생하므로, 누른 순간과 재생 사이가 끊겨도 틀게 둔다.
@@ -364,12 +399,16 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
       ) : null}
       {/* 웹이 준비될 때까지 그 화면 모양의 회색 뼈대를 덮고, 준비되면 짧게 걷는다(토스처럼 빈 화면 대신 틀부터) */}
       <LoadingSkeleton
+        key={coverCount}
         kind={skeletonKindOf(path)}
         colors={colors}
         done={ready}
         top={insets.top}
         onBack={isRoot ? undefined : closeScreen}
         animate={started}
+        slow={slow}
+        onRetry={() => reloadCovered()}
+        refocus={coverCount > 0}
       />
     </View>
   );

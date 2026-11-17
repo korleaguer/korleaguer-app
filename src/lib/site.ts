@@ -129,6 +129,25 @@ export function appFontScale(fontScale: number): number {
   return Math.round(clamped * 100) / 100;
 }
 
+/** 웹을 못 불러온 까닭. 오류 안내(OfflineNotice)가 문구를 고른다 */
+export type OfflineReason = "offline" | "server";
+
+/** iOS NSURLErrorDomain에서 기기 인터넷이 끊긴 것이 확실한 코드: -1009 연결 없음, -1020 셀룰러 데이터 꺼짐, -1018 로밍 꺼짐 */
+const IOS_OFFLINE_CODES = new Set([-1009, -1020, -1018]);
+
+/**
+ * 웹뷰 오류(renderError가 주는 domain·code·description)로 까닭을 가른다.
+ * 기기 인터넷이 확실히 끊겼을 때만 "offline"이고, 나머지(서버 꺼짐·시간 초과·주소 못 찾음 등)는 "server"다.
+ * 서버가 꺼졌는데 '인터넷 연결을 확인하라'고 하면 멀쩡한 자기 인터넷을 의심하게 된다. 헷갈리는 코드는 중립 문구('잠시 뒤')로 둔다.
+ * - iOS: domain "NSURLErrorDomain" + 위 코드
+ * - 안드로이드: domain이 없고 code는 여러 오류가 같은 값(-2 등)을 써서, description의 Chromium 오류 이름으로 본다
+ */
+export function offlineReason(domain: string | undefined, code: number, description: string): OfflineReason {
+  if (domain === "NSURLErrorDomain" && IOS_OFFLINE_CODES.has(code)) return "offline";
+  if (description.includes("ERR_INTERNET_DISCONNECTED")) return "offline";
+  return "server";
+}
+
 /** 앱이 켜져 있는 동안 글자 크기 설정이 바뀌었을 때 웹에 다시 알리는 스크립트 */
 export function fontScaleScript(fontScale: number): string {
   return `document.documentElement.style.setProperty("--app-font-scale", ${JSON.stringify(String(appFontScale(fontScale)))});true;`;

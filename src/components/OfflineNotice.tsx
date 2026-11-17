@@ -4,7 +4,17 @@
 // 하위 화면이면 웹 머리글(뒤로 화살표)이 없으므로 '뒤로'도 둔다. 이름은 뼈대 머리글의 '뒤로'(LoadingSkeleton)와 같다.
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import type { OfflineReason } from "@/lib/site";
 import { useColors } from "@/lib/theme";
+
+/**
+ * 까닭별 설명. 인터넷이 확실히 끊긴 때만 연결을 확인하라고 하고, 그 밖(서버 꺼짐 등)은 웹 api 오류 안내
+ * (korleaguer-web ApiErrorNotice)와 같은 말을 쓴다
+ */
+const DETAIL: Record<OfflineReason, string> = {
+  offline: "인터넷 연결을 확인하고 다시 불러와 주세요.",
+  server: "잠시 뒤 다시 불러와 주세요.",
+};
 
 /**
  * 기기 글자 크기를 따르되 웹과 같이 2배까지만(웹 appFontScale 상한, #46). 그보다 크면(아이폰 최대 약 3배)
@@ -12,7 +22,16 @@ import { useColors } from "@/lib/theme";
  */
 const MAX_SCALE = 2;
 
-export default function OfflineNotice({ onRetry, onBack }: { onRetry: () => void; onBack?: () => void }) {
+export default function OfflineNotice({
+  reason,
+  onRetry,
+  onBack,
+}: {
+  /** 못 불러온 까닭(site.ts offlineReason) */
+  reason: OfflineReason;
+  onRetry: () => void;
+  onBack?: () => void;
+}) {
   const colors = useColors();
   return (
     <View style={[StyleSheet.absoluteFill, styles.wrap, { backgroundColor: colors.background }]}>
@@ -30,7 +49,7 @@ export default function OfflineNotice({ onRetry, onBack }: { onRetry: () => void
           화면을 불러오지 못했어요
         </Text>
         <Text maxFontSizeMultiplier={MAX_SCALE} style={[styles.body, { color: colors.muted }]}>
-          인터넷 연결을 확인하고 다시 불러와 주세요.
+          {DETAIL[reason]}
         </Text>
         <Pressable
           accessibilityRole="button"

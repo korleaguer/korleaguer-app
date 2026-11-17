@@ -18,6 +18,7 @@ import {
   fontScaleScript,
   isOwnSite,
   isSitePath,
+  offlineReason,
   parseWebMessage,
   webUrl,
 } from "@/lib/site";
@@ -283,8 +284,10 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
           }}
           // ready를 보내지 못한 문서(오류 화면 등)도 다 불러오면 보여 준다
           onLoadEnd={markReady}
-          renderError={() => (
+          // 못 불러온 까닭(인터넷 끊김 / 그 밖)에 따라 안내 문구가 다르다
+          renderError={(domain, code, description) => (
             <OfflineNotice
+              reason={offlineReason(domain, code, description)}
               onRetry={() => {
                 webview.current?.reload();
               }}

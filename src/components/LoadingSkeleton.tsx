@@ -95,6 +95,9 @@ export default function LoadingSkeleton({ kind, colors, done, top, onBack, anima
     <Animated.View
       // 사라지는 동안에는 손가락이 아래 웹으로 바로 간다
       pointerEvents={done ? "none" : "auto"}
+      // 화면 낭독기도 사라지기 시작한 순간부터 뼈대를 읽지 않고 웹으로 간다(0.16초 걷히는 동안 초점이 곧 없어질 뼈대에 남지 않게)
+      accessibilityElementsHidden={done}
+      importantForAccessibility={done ? "no-hide-descendants" : "auto"}
       style={[StyleSheet.absoluteFill, { top, opacity: fade, backgroundColor: colors.background }]}
     >
       <View

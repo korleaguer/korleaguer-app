@@ -9,17 +9,22 @@ import { AccessibilityInfo, type HostInstance } from "react-native";
 const FOCUS_DELAY_MS = 500;
 
 /**
- * when이 true가 되면 한 번, 조금 뒤에 낭독기 초점을 ref 요소로 옮긴다. 옮겨 간 요소를 바로 읽어 준다.
- * 오류·안내처럼 저절로 나타나 화면을 못 보는 사람은 모르고 지나칠 수 있는 것에 쓴다(WCAG 4.1.3).
- * 다시 그려져도 when이 그대로면 다시 옮기지 않는다(초점이 되풀이해 튀지 않게).
+ * 조금 뒤에 낭독기 초점을 ref 요소로 옮긴다. 옮겨 간 요소를 바로 읽어 준다. 돌려주는 함수를 부르면 취소한다.
+ * stillWanted가 있으면 옮기기 직전에 한 번 더 묻는다(그사이 다른 화면으로 갔으면 옮기지 않게).
  * setAccessibilityFocus는 RN 0.88에서 사용 중단이라 sendAccessibilityEvent의 "focus"를 쓴다.
  */
+export function focusLater(ref: RefObject<HostInstance | null>, stillWanted?: () => boolean): () => void {
+  const timer = setTimeout(() => {
+    if (ref.current && (stillWanted?.() ?? true)) AccessibilityInfo.sendAccessibilityEvent(ref.current, "focus");
+  }, FOCUS_DELAY_MS);
+  return () => clearTimeout(timer);
+}
+
+/**
+ * when이 true가 되면 한 번, 조금 뒤에 낭독기 초점을 ref 요소로 옮긴다.
+ * 오류·안내처럼 저절로 나타나 화면을 못 보는 사람은 모르고 지나칠 수 있는 것에 쓴다(WCAG 4.1.3).
+ * 다시 그려져도 when이 그대로면 다시 옮기지 않는다(초점이 되풀이해 튀지 않게).
+ */
 export function useAccessibilityFocus(ref: RefObject<HostInstance | null>, when = true): void {
-  useEffect(() => {
-    if (!when) return;
-    const timer = setTimeout(() => {
-      if (ref.current) AccessibilityInfo.sendAccessibilityEvent(ref.current, "focus");
-    }, FOCUS_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [ref, when]);
+  useEffect(() => (when ? focusLater(ref) : undefined), [ref, when]);
 }

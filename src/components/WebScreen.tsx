@@ -25,6 +25,7 @@ import LoadingSkeleton, { skeletonKindOf } from "@/components/LoadingSkeleton";
 import OfflineNotice from "@/components/OfflineNotice";
 import { focusLater } from "@/lib/a11y";
 import { haptic } from "@/lib/haptics";
+import { isModalLocked, setModalLock } from "@/lib/modalLock";
 import {
   APP_USER_AGENT,
   appBootScript,
@@ -158,6 +159,22 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
   const [atTop, setAtTop] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [webDrag, setWebDrag] = useState(false);
+  // 지금 이 화면이 보이는 중인가(active와 같은 때 바뀐다). 웹 안 창이 떠 있을 때 아래 탭을 막을지 정한다(아래)
+  const [focused, setFocused] = useState(false);
+
+  // 웹 안 창(경기 상세·거론 구단)이 떠 있는 동안(modal 메시지):
+  // - 이 화면을 밀어 닫지 못하게 한다(아이폰 왼쪽 끝 밀기, iOS 26부터는 화면 가운데에서 밀기도). 막지 않으면 창 대신 선수 화면이
+  //   통째로 닫혔다(Apple HIG Modality, 11-17 전수조사). 탭 첫 화면은 밀어 닫히지 않으므로 두지 않는다
+  // - 이 화면이 보이는 동안 아래 탭 누름을 막는다(modalLock, _layout). 위에 다른 화면을 쌓거나(창 안 기사 링크) 다른 탭으로 가면
+  //   풀고, 돌아와 다시 보이면 이 화면의 창 상태대로 다시 막는다
+  useEffect(() => {
+    if (!isRoot) navigation.setOptions({ gestureEnabled: !modalOpen });
+  }, [navigation, isRoot, modalOpen]);
+  const [lockOwner] = useState(() => Symbol("modal-lock"));
+  useEffect(() => {
+    setModalLock(lockOwner, focused && modalOpen);
+    return () => setModalLock(lockOwner, false);
+  }, [lockOwner, focused, modalOpen]);
 
   // 화면 낭독기: 웹이 뜨면 초점을 웹(첫 요소)으로 옮긴다. 그대로 두면 VoiceOver가 곧 사라질 뼈대를 읽다가,
   // 뼈대가 걷히는 순간 초점이 엉뚱한 곳으로 튄다. 처음 뜰 때(다시 불러와 뜰 때 포함)만 옮기고,
@@ -231,6 +248,7 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
       if (focusedBefore.current) webview.current?.injectJavaScript(appEventScript({ type: "focus" }));
       focusedBefore.current = true;
       active.current = true;
+      setFocused(true);
       setStarted(true);
 
       // 안드로이드 뒤로 버튼: 이 화면 웹 안에서 뒤로 갈 곳(필터를 바꾼 기록 등)이 있으면 웹에서 뒤로,
@@ -245,6 +263,7 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
           : null;
       return () => {
         active.current = false;
+        setFocused(false);
         sub?.remove();
         // 다른 탭·화면으로 가면 이 화면에서 돌던 영상을 멈춘다. 영상이 창 안에서 돌기 때문에(allowsInlineMediaPlayback)
         // 그대로 두면 안 보이는 화면에서 소리가 계속 난다. 작은 창(PiP)으로 보는 중이면 그대로 둔다.
@@ -283,7 +302,8 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
     const tabNavigation = navigation.getParent();
     if (!tabNavigation) return;
     return tabNavigation.addListener("tabPress" as "focus", () => {
-      if (!active.current) return;
+      // 웹 안 창이 떠 있어 탭이 막혔으면(modalLock) 아무것도 하지 않는다. 창 뒤 화면이 첫 화면으로 바뀌거나 닫히지 않게
+      if (!active.current || isModalLocked()) return;
       if (isRoot) webview.current?.injectJavaScript(appEventScript({ type: "tab-root", path }));
       else if (Platform.OS === "android") router.dismissAll();
     });
@@ -439,8 +459,8 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
                 />
               )}
               // iOS: 당겨서 새로고침, 아래 탭 막대만큼 자동 여백.
-              // 왼쪽 끝에서 밀기는 하위 화면이면 네이티브 스택이 화면을 닫는다. 그래서 웹뷰의 뒤로 밀기는 탭 첫 화면에서만 켠다
-              // (첫 화면 웹 안에서 필터를 바꾼 기록을 되돌릴 때).
+              // 왼쪽 끝에서 밀기는 하위 화면이면 네이티브 스택이 화면을 닫는다(웹 안 창이 떠 있는 동안은 끈다, 위 gestureEnabled).
+              // 그래서 웹뷰의 뒤로 밀기는 탭 첫 화면에서만 켠다(첫 화면 웹 안에서 필터를 바꾼 기록을 되돌릴 때).
               pullToRefreshEnabled
               allowsBackForwardNavigationGestures={isRoot}
               contentInsetAdjustmentBehavior="automatic"

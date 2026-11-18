@@ -138,7 +138,7 @@ export function appBootScript(fontScale: number): string {
     window.addEventListener("pointerup", release, true);
     window.addEventListener("pointercancel", release, true);
   }
-  document.addEventListener("DOMContentLoaded", function () {
+  function onDocumentReady() {
     // 글과 틀이 준비됐다고 앱에 알린다. 사진·로고를 다 받을 때까지(load) 기다리지 않고 바로 화면을 보여 주려고.
     // 문서가 준비된 순간에는 아직 화면에 그려지지 않았다. 바로 알리면 앱이 회색 뼈대를 걷은 뒤 빈 화면이 잠깐 보인다.
     // 그래서 한 번 그려진 뒤(그리기 차례 두 번)에 알린다. 그리기가 멈춰 있으면(화면이 안 보일 때) 0.5초 뒤에 알린다.
@@ -165,7 +165,12 @@ export function appBootScript(fontScale: number): string {
     }
     reportModal();
     new MutationObserver(reportModal).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["open"] });
-  });
+  }
+  // 안드로이드는 이 스크립트를 문서 시작이 아니라 onPageStarted에서 evaluateJavascript로 넣어서(iOS는 문서 시작에 넣는다),
+  // 넣는 때가 문서 준비(DOMContentLoaded)보다 늦을 수 있다. 그때 이벤트만 기다리면 이미 지나가 ready·창 신호가 오지 않으므로
+  // 이미 준비됐으면 바로 시작한다
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", onDocumentReady);
+  else onDocumentReady();
 })();
 true;`;
 }

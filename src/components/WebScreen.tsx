@@ -418,11 +418,13 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
                 failed.current = false;
               }}
               // 못 불러왔다(오류 안내가 뜬다). onLoadEnd보다 먼저 온다.
-              // 오류 화면에는 열린 창도 누르고 있는 손잡이도 없으므로 닫힘·뗌으로 둔다(오류 안내에서도 당겨서 새로고침이 되게)
+              // 오류 화면에는 열린 창도 누르고 있는 손잡이도 없으므로 닫힘·뗌으로 둔다. 오류 안내는 맨 위에서 시작하니 '맨 위'로도
+              // 되돌린다(페이지 중간에서 실패하면 그 뒤 스크롤 신호가 없어 오류 안내에서 당겨도 다시 불러오지 않을 수 있다)
               onError={() => {
                 failed.current = true;
                 setModalOpen(false);
                 setWebDrag(false);
+                setAtTop(true);
               }}
               // ready를 보내지 못한 문서(오류 화면 등)도 다 불러오면 보여 준다
               onLoadEnd={markReady}

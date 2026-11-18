@@ -152,10 +152,12 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
   const webArea = useRef<HostInstance>(null);
   // 이 화면 이름을 소리로 알렸나(안드로이드, 아래 ready 메시지). 화면마다 처음 뜰 때 한 번만
   const titleAnnounced = useRef(false);
-  // 안드로이드 당겨서 새로고침을 켤 때인가: 웹이 맨 위까지 올라가 있고(atTop), 웹 안 창(경기 상세 등)이 닫혀 있다(modalOpen 아님).
-  // 페이지 중간이나 창 안에서 위쪽을 보려고 손가락을 아래로 끌 때 새로고침으로 새지 않게
+  // 안드로이드 당겨서 새로고침을 켤 때인가: 웹이 맨 위까지 올라가 있고(atTop), 웹 안 창(경기 상세 등)이 닫혀 있고(modalOpen 아님),
+  // 웹이 세로 끌기를 직접 받는 곳(내 선수 '화면 순서' 손잡이 등)을 누르고 있지 않다(webDrag 아님).
+  // 페이지 중간이나 창 안에서 위쪽을 보려고, 또는 손잡이를 아래로 끌 때 새로고침으로 새지 않게
   const [atTop, setAtTop] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
+  const [webDrag, setWebDrag] = useState(false);
 
   // 화면 낭독기: 웹이 뜨면 초점을 웹(첫 요소)으로 옮긴다. 그대로 두면 VoiceOver가 곧 사라질 뼈대를 읽다가,
   // 뼈대가 걷히는 순간 초점이 엉뚱한 곳으로 튄다. 처음 뜰 때(다시 불러와 뜰 때 포함)만 옮기고,
@@ -202,10 +204,11 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
     setCoverCount((n) => n + 1);
     if (recreate) {
       setGeneration((n) => n + 1);
-      // 새 웹뷰는 맨 위에서 시작하고 열린 창도 없다. 지난 웹뷰의 스크롤 위치(맨 위 아님)나 창 상태가 남으면
-      // 안드로이드 당겨서 새로고침이 꺼진 채 남는다
+      // 새 웹뷰는 맨 위에서 시작하고 열린 창도, 누르고 있는 손잡이도 없다. 지난 웹뷰의 스크롤 위치(맨 위 아님)나
+      // 창·끌기 상태가 남으면 안드로이드 당겨서 새로고침이 꺼진 채 남는다
       setAtTop(true);
       setModalOpen(false);
+      setWebDrag(false);
     } else webview.current?.reload();
   }, []);
 
@@ -349,7 +352,7 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
         >
           <AndroidPullToRefresh
             refreshing={refreshing}
-            enabled={atTop && !modalOpen}
+            enabled={atTop && !modalOpen && !webDrag}
             onRefresh={pullRefresh}
             colors={colors}
             // 동그라미는 웹 머리글(높이 56 + 아래 선 1, 글자 배율만큼 커진다. LoadingSkeleton 머리글과 같다) 아래에서 나온다
@@ -382,6 +385,8 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
                 // 글과 틀이 준비되면(appBootScript의 ready) 바로 보여 준다
                 if (message?.type === "ready") {
                   markReady();
+                  // 새 문서에는 누르고 있는 손잡이가 없다(앞 문서에서 손잡이를 누른 채 문서가 바뀌어 '뗐다'를 못 받았어도 꺼진 채 남지 않게)
+                  setWebDrag(false);
                   // 우리 웹이 떴다(오류 화면이 아니다). 이제부터 웹뷰 주소는 고정하고, 새 주소는 navigate로 알린다
                   setLoadedPath((loaded) => loaded ?? wantedPath);
                   webview.current?.injectJavaScript(fontScaleScript(fontScaleNow.current));
@@ -402,6 +407,8 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
                 else if (message?.type === "haptic") haptic(message.style);
                 else if (message?.type === "share") shareLink(message.url);
                 else if (message?.type === "modal") setModalOpen(message.open);
+                // 신호는 웹을 거쳐 오므로, 누르자마자 빠르게 아래로 끌면 새로고침 칸이 먼저 잡을 수 있다(README 알려진 한계)
+                else if (message?.type === "drag") setWebDrag(message.active);
               }}
               // 불러오기를 새로 시작했다(다시 불러오기·당겨서 새로고침 포함). 지난 실패는 잊는다.
               // 창 상태(modalOpen)는 여기서 되돌리지 않는다. 안드로이드는 이 이벤트를 새 문서뿐 아니라 주소 기록이 바뀔 때마다
@@ -411,10 +418,11 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
                 failed.current = false;
               }}
               // 못 불러왔다(오류 안내가 뜬다). onLoadEnd보다 먼저 온다.
-              // 오류 화면에는 열린 창이 없으므로 창 상태도 닫힘으로 둔다(오류 안내에서도 당겨서 새로고침이 되게)
+              // 오류 화면에는 열린 창도 누르고 있는 손잡이도 없으므로 닫힘·뗌으로 둔다(오류 안내에서도 당겨서 새로고침이 되게)
               onError={() => {
                 failed.current = true;
                 setModalOpen(false);
+                setWebDrag(false);
               }}
               // ready를 보내지 못한 문서(오류 화면 등)도 다 불러오면 보여 준다
               onLoadEnd={markReady}

@@ -73,6 +73,8 @@ const APP_EVENT = "korleaguer:app";
  * - 안드로이드: 웹 안 창(<dialog>를 showModal로 연 것: 경기 상세·거론 구단)이 열리고 닫힐 때 앱에 {type:"modal", open}을 보낸다.
  *   창이 열린 동안 앱이 당겨서 새로고침을 끈다. 웹 수정 없이 문서의 dialog[open]을 지켜본다(웹이 직접 보내도 같은 모양이다).
  *   새 문서마다 지켜보기를 시작할 때(DOMContentLoaded) 지금 상태를 한 번 보낸다. 앱은 이것으로 새 문서의 창 상태를 맞춘다.
+ * - 안드로이드: 웹이 세로 끌기를 직접 받는 곳(계산된 touch-action에 pan-y가 없는 요소와 그 안: 내 선수 '화면 순서' 손잡이 등)을
+ *   누르면 {type:"drag", active:true}를, 손가락을 떼면(pointerup·pointercancel) false를 보낸다. 누르는 동안 앱이 당겨서 새로고침을 끈다.
  * 마지막 `true;`는 react-native-webview가 요구하는 값(없으면 iOS에서 경고).
  */
 export function appBootScript(fontScale: number): string {
@@ -105,6 +107,37 @@ export function appBootScript(fontScale: number): string {
     event.stopPropagation();
     window.ReactNativeWebView.postMessage(JSON.stringify({ type: "open", path: url.pathname + url.search + url.hash }));
   }, true);
+  // 안드로이드 웹뷰는 웹이 손짓을 직접 받는지 부모 뷰에 알리지 않는다. 그래서 페이지 맨 위에서 끌어 옮기는 손잡이를
+  // 아래로 끌면 앱의 당겨서 새로고침 칸이 가로채 웹의 끌기가 끊기고 페이지가 새로고침된다.
+  // 웹이 세로 끌기를 직접 받는 곳을 누르면 앱에 알려 그동안 새로고침을 끄게 한다. 손가락을 떼거나 웹이 손짓을 놓치면 다시 켠다
+  if (platform === "android") {
+    var dragging = false;
+    var setDragging = function (active) {
+      if (active === dragging || !window.ReactNativeWebView) return;
+      dragging = active;
+      window.ReactNativeWebView.postMessage(JSON.stringify({ type: "drag", active: active }));
+    };
+    // 누른 곳부터 위로(그림자 DOM 안까지) 올라가며 세로로 밀어도 화면이 움직이지 않게 한 요소(touch-action에 pan-y가 없다)가 있는가.
+    // auto·manipulation이나 pan-y가 든 값이면 세로로 밀 때 화면이 움직이고, 맨 위에서 당기는 새로고침은 그 연장이라 둔다
+    var ownsVerticalDrag = function (event) {
+      var path = event.composedPath ? event.composedPath() : [event.target];
+      for (var i = 0; i < path.length; i++) {
+        var node = path[i];
+        if (!node || node.nodeType !== 1) continue;
+        var action = getComputedStyle(node).touchAction;
+        if (action && action !== "auto" && action !== "manipulation" && !/pan-(y|up|down)/.test(action)) return true;
+      }
+      return false;
+    };
+    window.addEventListener("pointerdown", function (event) {
+      if (event.isPrimary) setDragging(ownsVerticalDrag(event));
+    }, true);
+    var release = function (event) {
+      if (event.isPrimary) setDragging(false);
+    };
+    window.addEventListener("pointerup", release, true);
+    window.addEventListener("pointercancel", release, true);
+  }
   document.addEventListener("DOMContentLoaded", function () {
     // 글과 틀이 준비됐다고 앱에 알린다. 사진·로고를 다 받을 때까지(load) 기다리지 않고 바로 화면을 보여 주려고.
     // 문서가 준비된 순간에는 아직 화면에 그려지지 않았다. 바로 알리면 앱이 회색 뼈대를 걷은 뒤 빈 화면이 잠깐 보인다.
@@ -199,7 +232,9 @@ export type WebMessage =
   /** 이 화면을 공유해 달라(웹 머리글의 공유 버튼, korleaguer-web ShareButton). url은 우리 사이트 주소만 */
   | { type: "share"; url: string; title: string }
   /** 웹 안 창(dialog)이 열렸다·닫혔다(appBootScript, 안드로이드만) → 열린 동안 당겨서 새로고침을 끈다 */
-  | { type: "modal"; open: boolean };
+  | { type: "modal"; open: boolean }
+  /** 웹이 세로 끌기를 직접 받는 곳(끌어 옮기는 손잡이 등)을 눌렀다·뗐다(appBootScript, 안드로이드만) → 누르는 동안 당겨서 새로고침을 끈다 */
+  | { type: "drag"; active: boolean };
 
 /** 웹 layout의 title.template("%s · KOR Leaguer")이 화면 제목 뒤에 붙이는 사이트 이름 */
 const TITLE_SUFFIX = /\s*·\s*KOR Leaguer\s*$/;
@@ -219,19 +254,21 @@ export function parseWebMessage(data: string): WebMessage | null {
   try {
     const message: unknown = JSON.parse(data);
     if (typeof message !== "object" || message === null) return null;
-    const { type, path, style, url, title, open } = message as {
+    const { type, path, style, url, title, open, active } = message as {
       type?: unknown;
       path?: unknown;
       style?: unknown;
       url?: unknown;
       title?: unknown;
       open?: unknown;
+      active?: unknown;
     };
     if (type === "ready") return { type, title: screenTitle(title) };
     if (type === "back") return { type };
     if (type === "open" && isSitePath(path)) return { type, path };
     if (type === "haptic" && isHapticStyle(style)) return { type, style };
     if (type === "modal" && typeof open === "boolean") return { type, open };
+    if (type === "drag" && typeof active === "boolean") return { type, active };
     // 다른 사이트 주소를 우리 앱 이름으로 공유하게 두지 않는다
     if (type === "share" && typeof url === "string" && isOwnSite(url)) {
       return { type, url, title: typeof title === "string" ? title.slice(0, 200) : "" };

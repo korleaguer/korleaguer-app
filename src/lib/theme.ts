@@ -16,12 +16,10 @@ const light = {
   muted: "#5b6270",
   /** 강조 파랑(웹 --accent). 바깥 링크 창의 버튼 색 */
   accent: "#2563eb",
-  /** 진한 파랑 글자(웹 --accent-ink). 고른 탭 = 웹의 '현재 메뉴' 글자색 */
+  /** 진한 파랑 글자(웹 --accent-ink). 고른 탭 = 웹의 '현재 메뉴' 글자색, 오류 안내의 '뒤로'(웹 링크 글자색) */
   accentInk: "#1d4ed8",
   /** 연파랑(웹 --accent-soft). 안드로이드 선택 탭 알약 */
   accentSoft: "#e8efff",
-  /** 채운 버튼 바탕(웹 --accent). 흰 글자를 올린다. 밝게·어둡게 같은 색 */
-  accentFill: "#2563eb",
 };
 
 const dark: typeof light = {
@@ -35,7 +33,6 @@ const dark: typeof light = {
   accent: "#8db1ff", // 어두운 바탕 위 글자·아이콘용 파랑(웹 --accent-ink)
   accentInk: "#8db1ff",
   accentSoft: "#1d2a47",
-  accentFill: "#2563eb",
 };
 
 export type Colors = typeof light;

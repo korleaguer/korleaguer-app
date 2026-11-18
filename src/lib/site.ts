@@ -66,9 +66,15 @@ const APP_EVENT = "korleaguer:app";
  *   React(Next.js 링크)보다 먼저 받도록 window의 capture 단계에서 듣고, 가로챈 클릭은 웹으로 내려보내지 않는다.
  * - 화면 확대(두 손가락 벌리기)는 막지 않는다. 글자를 키워도 안 보이는 사람이 확대해 볼 수 있어야 한다(WCAG 1.4.4, #46).
  *   웹의 viewport 설정을 그대로 쓰고, 두 번 탭 확대는 웹이 막는다(touch-action: manipulation, korleaguer-web#264).
- * - 문서의 글과 틀이 준비되고(DOMContentLoaded) 화면에 한 번 그려지면 앱에 {type:"ready"}를 보낸다(WebMessage).
+ * - 문서의 글과 틀이 준비되고(DOMContentLoaded) 화면에 한 번 그려지면 앱에 {type:"ready", title}을 보낸다(WebMessage).
+ *   title은 문서 제목(document.title)이다. 앱이 화면 이름으로 쓴다(안드로이드 TalkBack이 새 화면 이름을 읽게).
  * - 기기 글자 크기 배율을 <html>의 CSS 변수 --app-font-scale로 넣는다(웹 globals.css가 앱 안 글자 크기에 쓴다).
  *   앱이 켜져 있는 동안 설정이 바뀌면 fontScaleScript로 다시 넣는다.
+ * - 안드로이드: 웹 안 창(<dialog>를 showModal로 연 것: 경기 상세·거론 구단)이 열리고 닫힐 때 앱에 {type:"modal", open}을 보낸다.
+ *   창이 열린 동안 앱이 당겨서 새로고침을 끈다. 웹 수정 없이 문서의 dialog[open]을 지켜본다(웹이 직접 보내도 같은 모양이다).
+ *   새 문서마다 지켜보기를 시작할 때(DOMContentLoaded) 지금 상태를 한 번 보낸다. 앱은 이것으로 새 문서의 창 상태를 맞춘다.
+ * - 안드로이드: 웹이 세로 끌기를 직접 받는 곳(계산된 touch-action에 pan-y가 없는 요소와 그 안: 내 선수 '화면 순서' 손잡이 등)을
+ *   누르면 {type:"drag", active:true}를, 손가락을 떼면(pointerup·pointercancel) false를 보낸다. 누르는 동안 앱이 당겨서 새로고침을 끈다.
  * 마지막 `true;`는 react-native-webview가 요구하는 값(없으면 iOS에서 경고).
  */
 export function appBootScript(fontScale: number): string {
@@ -101,7 +107,38 @@ export function appBootScript(fontScale: number): string {
     event.stopPropagation();
     window.ReactNativeWebView.postMessage(JSON.stringify({ type: "open", path: url.pathname + url.search + url.hash }));
   }, true);
-  document.addEventListener("DOMContentLoaded", function () {
+  // 안드로이드 웹뷰는 웹이 손짓을 직접 받는지 부모 뷰에 알리지 않는다. 그래서 페이지 맨 위에서 끌어 옮기는 손잡이를
+  // 아래로 끌면 앱의 당겨서 새로고침 칸이 가로채 웹의 끌기가 끊기고 페이지가 새로고침된다.
+  // 웹이 세로 끌기를 직접 받는 곳을 누르면 앱에 알려 그동안 새로고침을 끄게 한다. 손가락을 떼거나 웹이 손짓을 놓치면 다시 켠다
+  if (platform === "android") {
+    var dragging = false;
+    var setDragging = function (active) {
+      if (active === dragging || !window.ReactNativeWebView) return;
+      dragging = active;
+      window.ReactNativeWebView.postMessage(JSON.stringify({ type: "drag", active: active }));
+    };
+    // 누른 곳부터 위로(그림자 DOM 안까지) 올라가며 세로로 밀어도 화면이 움직이지 않게 한 요소(touch-action에 pan-y가 없다)가 있는가.
+    // auto·manipulation이나 pan-y가 든 값이면 세로로 밀 때 화면이 움직이고, 맨 위에서 당기는 새로고침은 그 연장이라 둔다
+    var ownsVerticalDrag = function (event) {
+      var path = event.composedPath ? event.composedPath() : [event.target];
+      for (var i = 0; i < path.length; i++) {
+        var node = path[i];
+        if (!node || node.nodeType !== 1) continue;
+        var action = getComputedStyle(node).touchAction;
+        if (action && action !== "auto" && action !== "manipulation" && !/pan-(y|up|down)/.test(action)) return true;
+      }
+      return false;
+    };
+    window.addEventListener("pointerdown", function (event) {
+      if (event.isPrimary) setDragging(ownsVerticalDrag(event));
+    }, true);
+    var release = function (event) {
+      if (event.isPrimary) setDragging(false);
+    };
+    window.addEventListener("pointerup", release, true);
+    window.addEventListener("pointercancel", release, true);
+  }
+  function onDocumentReady() {
     // 글과 틀이 준비됐다고 앱에 알린다. 사진·로고를 다 받을 때까지(load) 기다리지 않고 바로 화면을 보여 주려고.
     // 문서가 준비된 순간에는 아직 화면에 그려지지 않았다. 바로 알리면 앱이 회색 뼈대를 걷은 뒤 빈 화면이 잠깐 보인다.
     // 그래서 한 번 그려진 뒤(그리기 차례 두 번)에 알린다. 그리기가 멈춰 있으면(화면이 안 보일 때) 0.5초 뒤에 알린다.
@@ -109,14 +146,40 @@ export function appBootScript(fontScale: number): string {
     function ready() {
       if (sent || !window.ReactNativeWebView) return;
       sent = true;
-      window.ReactNativeWebView.postMessage(JSON.stringify({ type: "ready" }));
+      window.ReactNativeWebView.postMessage(JSON.stringify({ type: "ready", title: document.title }));
     }
     requestAnimationFrame(function () { requestAnimationFrame(ready); });
     setTimeout(ready, 500);
-  });
+    // 안드로이드 당겨서 새로고침은 페이지가 맨 위면, 창 안에서 위쪽을 보려고 손가락을 아래로 끄는 손짓도 가로챈다.
+    // 그래서 창이 열린 동안은 앱이 끄도록 알린다. 창은 사용자가 눌러야 열리므로 문서가 준비된 뒤부터 본다.
+    // 열린 창을 닫지 않고 지워도(화면 이동) 알 수 있게 노드 변화도 본다
+    if (platform !== "android") return;
+    // 처음 값은 '아직 안 보냄'(null)이라 지켜보기를 시작하자마자 지금 상태를 한 번 꼭 보낸다. 앱은 새 문서마다 이 값으로
+    // 창 상태를 다시 맞춘다(앞 문서에서 창이 열린 채 다시 불러와도 꺼진 채 남지 않게). 그 뒤로는 바뀔 때만 보낸다
+    var modalOpen = null;
+    function reportModal() {
+      var open = document.querySelector("dialog[open]") !== null;
+      if (open === modalOpen || !window.ReactNativeWebView) return;
+      modalOpen = open;
+      window.ReactNativeWebView.postMessage(JSON.stringify({ type: "modal", open: open }));
+    }
+    reportModal();
+    new MutationObserver(reportModal).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["open"] });
+  }
+  // 안드로이드는 이 스크립트를 문서 시작이 아니라 onPageStarted에서 evaluateJavascript로 넣어서(iOS는 문서 시작에 넣는다),
+  // 넣는 때가 문서 준비(DOMContentLoaded)보다 늦을 수 있다. 그때 이벤트만 기다리면 이미 지나가 ready·창 신호가 오지 않으므로
+  // 이미 준비됐으면 바로 시작한다
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", onDocumentReady);
+  else onDocumentReady();
 })();
 true;`;
 }
+
+/**
+ * 글자 배율 상한. 웹에 알리는 배율(appFontScale)도, 앱이 직접 그리는 글(오류·늦은 불러오기 안내의
+ * maxFontSizeMultiplier)도 여기까지만 따른다. 같은 안내가 앱과 웹에서 다른 크기로 보이지 않게
+ */
+export const MAX_FONT_SCALE = 2;
 
 /**
  * 기기 글자 크기 설정(아이폰 '더 큰 텍스트', 안드로이드 글꼴 크기)의 배율을 웹에 쓸 값으로.
@@ -125,8 +188,27 @@ true;`;
  * 더 크게 보려면 두 손가락으로 확대한다. 너무 작으면 읽기 어려워 0.85배까지만 따른다.
  */
 export function appFontScale(fontScale: number): number {
-  const clamped = Math.min(2, Math.max(0.85, Number.isFinite(fontScale) ? fontScale : 1));
+  const clamped = Math.min(MAX_FONT_SCALE, Math.max(0.85, Number.isFinite(fontScale) ? fontScale : 1));
   return Math.round(clamped * 100) / 100;
+}
+
+/** 웹을 못 불러온 까닭. 오류 안내(OfflineNotice)가 문구를 고른다 */
+export type OfflineReason = "offline" | "server";
+
+/** iOS NSURLErrorDomain에서 기기 인터넷이 끊긴 것이 확실한 코드: -1009 연결 없음, -1020 셀룰러 데이터 꺼짐, -1018 로밍 꺼짐 */
+const IOS_OFFLINE_CODES = new Set([-1009, -1020, -1018]);
+
+/**
+ * 웹뷰 오류(renderError가 주는 domain·code·description)로 까닭을 가른다.
+ * 기기 인터넷이 확실히 끊겼을 때만 "offline"이고, 나머지(서버 꺼짐·시간 초과·주소 못 찾음 등)는 "server"다.
+ * 서버가 꺼졌는데 '인터넷 연결을 확인하라'고 하면 멀쩡한 자기 인터넷을 의심하게 된다. 헷갈리는 코드는 중립 문구('잠시 뒤')로 둔다.
+ * - iOS: domain "NSURLErrorDomain" + 위 코드
+ * - 안드로이드: domain이 없고 code는 여러 오류가 같은 값(-2 등)을 써서, description의 Chromium 오류 이름으로 본다
+ */
+export function offlineReason(domain: string | undefined, code: number, description: string): OfflineReason {
+  if (domain === "NSURLErrorDomain" && IOS_OFFLINE_CODES.has(code)) return "offline";
+  if (description.includes("ERR_INTERNET_DISCONNECTED")) return "offline";
+  return "server";
 }
 
 /** 앱이 켜져 있는 동안 글자 크기 설정이 바뀌었을 때 웹에 다시 알리는 스크립트 */
@@ -144,8 +226,8 @@ export type AppEvent =
 
 /** 웹뷰 안 스크립트가 앱으로 보내는 메시지(window.ReactNativeWebView.postMessage, JSON 문자열) */
 export type WebMessage =
-  /** 첫 화면의 글과 틀이 준비됐다(appBootScript) */
-  | { type: "ready" }
+  /** 첫 화면의 글과 틀이 준비됐다(appBootScript). title은 화면 이름(문서 제목에서 사이트 이름을 뺀 것, 없으면 undefined) */
+  | { type: "ready"; title?: string }
   /** 같은 사이트의 다른 화면 링크를 눌렀다(appBootScript) → 새 화면으로 쌓는다 */
   | { type: "open"; path: string }
   /** 웹의 '뒤로' 버튼(korleaguer-web AppBackButton)을 눌렀다 → 이 화면을 닫는다 */
@@ -153,23 +235,45 @@ export type WebMessage =
   /** 손끝 진동을 울려 달라(내 선수 넣기 등, korleaguer-web src/lib/app.ts). features에 "haptic"이 있는 앱에만 온다 */
   | { type: "haptic"; style: HapticStyle }
   /** 이 화면을 공유해 달라(웹 머리글의 공유 버튼, korleaguer-web ShareButton). url은 우리 사이트 주소만 */
-  | { type: "share"; url: string; title: string };
+  | { type: "share"; url: string; title: string }
+  /** 웹 안 창(dialog)이 열렸다·닫혔다(appBootScript, 안드로이드만) → 열린 동안 당겨서 새로고침을 끈다 */
+  | { type: "modal"; open: boolean }
+  /** 웹이 세로 끌기를 직접 받는 곳(끌어 옮기는 손잡이 등)을 눌렀다·뗐다(appBootScript, 안드로이드만) → 누르는 동안 당겨서 새로고침을 끈다 */
+  | { type: "drag"; active: boolean };
+
+/** 웹 layout의 title.template("%s · KOR Leaguer")이 화면 제목 뒤에 붙이는 사이트 이름 */
+const TITLE_SUFFIX = /\s*·\s*KOR Leaguer\s*$/;
+
+/**
+ * 문서 제목("이정후 2026 기록 · KOR Leaguer")에서 화면 이름("이정후 2026 기록")만 꺼낸다. 홈은 "KOR Leaguer" 그대로.
+ * 낭독기가 읽기 좋게 뒤의 사이트 이름을 빼고, 웹이 보낸 값이라 길이를 자른다. 비었으면 undefined
+ */
+function screenTitle(title: unknown): string | undefined {
+  if (typeof title !== "string") return undefined;
+  const name = title.replace(TITLE_SUFFIX, "").trim().slice(0, 200);
+  return name || undefined;
+}
 
 /** 앱이 모르는 모양이면 null */
 export function parseWebMessage(data: string): WebMessage | null {
   try {
     const message: unknown = JSON.parse(data);
     if (typeof message !== "object" || message === null) return null;
-    const { type, path, style, url, title } = message as {
+    const { type, path, style, url, title, open, active } = message as {
       type?: unknown;
       path?: unknown;
       style?: unknown;
       url?: unknown;
       title?: unknown;
+      open?: unknown;
+      active?: unknown;
     };
-    if (type === "ready" || type === "back") return { type };
+    if (type === "ready") return { type, title: screenTitle(title) };
+    if (type === "back") return { type };
     if (type === "open" && isSitePath(path)) return { type, path };
     if (type === "haptic" && isHapticStyle(style)) return { type, style };
+    if (type === "modal" && typeof open === "boolean") return { type, open };
+    if (type === "drag" && typeof active === "boolean") return { type, active };
     // 다른 사이트 주소를 우리 앱 이름으로 공유하게 두지 않는다
     if (type === "share" && typeof url === "string" && isOwnSite(url)) {
       return { type, url, title: typeof title === "string" ? title.slice(0, 200) : "" };

@@ -106,7 +106,7 @@ CI(`.github/workflows/ci.yml`)가 PR마다 위 네 가지를 돌린다. 앱 파�
 - 링크: 같은 사이트의 다른 화면으로 가는 `<a>`를 누르면 앱 스크립트가 React보다 먼저(window capture 단계) 받아 앱에 `{"type":"open","path"}`를 보내고, 앱이 새 화면을 쌓는다. 웹 수정은 필요 없다.
 - 웹 → 앱 메시지 `{"type":"back"}`: 웹 머리글의 '뒤로'(korleaguer-web `AppBackButton`)가 `features`에 `stack`이 있을 때 보낸다. 앱은 이 화면을 닫는다.
 - 웹 → 앱 메시지 `{"type":"haptic","style":"tap"|"select"|"success"|"error"}`: 웹(korleaguer-web `src/lib/app.ts`)이 `features`에 `haptic`이 있을 때 보낸다. 앱이 손끝 진동을 울린다(tap 가벼운 톡, select 고르기 틱, success·error 성공·실패). 모르는 style은 무시한다.
-- 안드로이드: 웹 안 창(`<dialog>`를 `showModal`로 연 것)이 열리고 닫히면 앱 스크립트가 `{"type":"modal","open"}`을 보낸다(웹 수정 없이 문서의 `dialog[open]`을 지켜본다). 앱은 창이 열린 동안 당겨서 새로고침을 끈다. 웹이 같은 모양으로 직접 보내도 된다.
+- 안드로이드: 웹 안 창(`<dialog>`를 `showModal`로 연 것)이 열리고 닫히면 앱 스크립트가 `{"type":"modal","open"}`을 보낸다(웹 수정 없이 문서의 `dialog[open]`을 지켜본다). 새 문서마다 지켜보기를 시작할 때(DOMContentLoaded) 지금 상태를 한 번 보내고, 앱은 그것으로 창 상태를 맞춘다. 주소 기록만 바뀌는 것(`history.pushState`·`replaceState`, 경기 창의 앞뒤 경기 등)으로는 되돌리지 않는다. 앱은 창이 열린 동안 당겨서 새로고침을 끈다. 웹이 같은 모양으로 직접 보내도 된다.
 - 웹 → 앱 메시지 `{"type":"share","url","title"}`: 웹 머리글의 공유 버튼(korleaguer-web `ShareButton`)이 `features`에 `share`가 있을 때 보낸다. 앱은 우리 사이트 주소일 때만 기기 공유 창을 연다(링크 하나만 넘겨 카톡 등이 미리보기 카드를 붙이게).
 - User-Agent 끝에 `KORLeaguerApp/<버전> (<ios|android>; <기능>…)`를 붙인다. 예: `KORLeaguerApp/0.2.0 (ios; stack; haptic; share)`.
 - 이벤트: `window`에 `korleaguer:app` CustomEvent를 보낸다. `detail`은 `{ type: "focus" }`(탭이나 앱에 돌아옴) 또는 `{ type: "tab-root", path }`(지금 탭을 다시 누름).
@@ -140,7 +140,9 @@ assets/brand/mark.svg     로고 원본(혜성 공). 바꾸면 scripts/brand-ass
 
 ## 알려진 한계
 
-- 안드로이드 당겨서 새로고침은 아직 기기에서 확인하지 못했다(react-native-webview의 당겨서 새로고침이 iOS 전용이라 앱이 따로 감쌌다). 페이지 맨 위에서 두 손가락 확대를 시작하면 새로고침으로 잡힐 수 있고, 창(`<dialog>`)이 아닌 웹 안 세로 스크롤 칸에서 위쪽을 보려고 끌 때도 페이지가 맨 위면 그렇다.
+- 안드로이드 당겨서 새로고침은 아직 기기에서 확인하지 못했다(react-native-webview의 당겨서 새로고침이 iOS 전용이라 앱이 따로 감쌌다). 페이지 맨 위에서 두 손가락 확대를 시작하면 새로고침으로 잡힐 수 있고, 창(`<dialog>`)이 아닌 웹 안 세로 스크롤 칸에서 위쪽을 보려고 끌 때도 페이지가 맨 위면 그렇다. 기기에서 볼 것(페이지 맨 위에서. 새로고침 동그라미가 나오지 않고 창이 끌려야 한다):
+  - 선수 → 경기 기록 달력의 날짜 → 경기 창 → 다음 경기 → 창 안에서 아래로 끌기(다음 경기는 주소 기록을 바꾼다)
+  - 홈 '행선지로 거론된 구단' 창 → 기사 → 뒤로 → 창 안에서 아래로 끌기(돌아오면 웹이 다시 받으며 주소 기록을 바꾼다)
 - 안드로이드 뒤로 버튼은 웹뷰가 알려 주는 '뒤로 갈 곳'을 믿는다. 웹 안 이동(새로고침 없는 화면 전환)에서 이 값이 늦게 바뀌면 한 번 더 눌러야 할 수 있다.
 - 안드로이드는 에뮬레이터가 없어 화면 쌓기(밀려 들어오기, 뒤로 버튼으로 닫기, 탭 다시 누르면 첫 화면)를 아직 기기에서 확인하지 못했다.
 - 쌓는 화면은 링크(`<a>`)를 누를 때만 생긴다. 웹 코드가 `router.push`로 옮기는 화면은 그 화면 안에서 바뀐다.

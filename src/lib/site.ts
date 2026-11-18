@@ -72,6 +72,7 @@ const APP_EVENT = "korleaguer:app";
  *   앱이 켜져 있는 동안 설정이 바뀌면 fontScaleScript로 다시 넣는다.
  * - 안드로이드: 웹 안 창(<dialog>를 showModal로 연 것: 경기 상세·거론 구단)이 열리고 닫힐 때 앱에 {type:"modal", open}을 보낸다.
  *   창이 열린 동안 앱이 당겨서 새로고침을 끈다. 웹 수정 없이 문서의 dialog[open]을 지켜본다(웹이 직접 보내도 같은 모양이다).
+ *   새 문서마다 지켜보기를 시작할 때(DOMContentLoaded) 지금 상태를 한 번 보낸다. 앱은 이것으로 새 문서의 창 상태를 맞춘다.
  * 마지막 `true;`는 react-native-webview가 요구하는 값(없으면 iOS에서 경고).
  */
 export function appBootScript(fontScale: number): string {
@@ -120,13 +121,17 @@ export function appBootScript(fontScale: number): string {
     // 그래서 창이 열린 동안은 앱이 끄도록 알린다. 창은 사용자가 눌러야 열리므로 문서가 준비된 뒤부터 본다.
     // 열린 창을 닫지 않고 지워도(화면 이동) 알 수 있게 노드 변화도 본다
     if (platform !== "android") return;
-    var modalOpen = false;
-    new MutationObserver(function () {
+    // 처음 값은 '아직 안 보냄'(null)이라 지켜보기를 시작하자마자 지금 상태를 한 번 꼭 보낸다. 앱은 새 문서마다 이 값으로
+    // 창 상태를 다시 맞춘다(앞 문서에서 창이 열린 채 다시 불러와도 꺼진 채 남지 않게). 그 뒤로는 바뀔 때만 보낸다
+    var modalOpen = null;
+    function reportModal() {
       var open = document.querySelector("dialog[open]") !== null;
       if (open === modalOpen || !window.ReactNativeWebView) return;
       modalOpen = open;
       window.ReactNativeWebView.postMessage(JSON.stringify({ type: "modal", open: open }));
-    }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["open"] });
+    }
+    reportModal();
+    new MutationObserver(reportModal).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["open"] });
   });
 })();
 true;`;

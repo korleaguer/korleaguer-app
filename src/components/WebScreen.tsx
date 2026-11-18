@@ -202,8 +202,10 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
     setCoverCount((n) => n + 1);
     if (recreate) {
       setGeneration((n) => n + 1);
-      // 새 웹뷰는 맨 위에서 시작한다. 지난 웹뷰의 스크롤 위치(맨 위 아님)가 남으면 안드로이드 당겨서 새로고침이 꺼진 채 남는다
+      // 새 웹뷰는 맨 위에서 시작하고 열린 창도 없다. 지난 웹뷰의 스크롤 위치(맨 위 아님)나 창 상태가 남으면
+      // 안드로이드 당겨서 새로고침이 꺼진 채 남는다
       setAtTop(true);
+      setModalOpen(false);
     } else webview.current?.reload();
   }, []);
 
@@ -401,15 +403,18 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
                 else if (message?.type === "share") shareLink(message.url);
                 else if (message?.type === "modal") setModalOpen(message.open);
               }}
-              // 불러오기를 새로 시작했다(다시 불러오기·당겨서 새로고침 포함). 지난 실패는 잊는다
+              // 불러오기를 새로 시작했다(다시 불러오기·당겨서 새로고침 포함). 지난 실패는 잊는다.
+              // 창 상태(modalOpen)는 여기서 되돌리지 않는다. 안드로이드는 이 이벤트를 새 문서뿐 아니라 주소 기록이 바뀔 때마다
+              // (history.pushState·replaceState. react-native-webview가 doUpdateVisitedHistory에서 보낸다) 보내서, 창을 연 채
+              // 다음 경기로 넘기면 앱만 '닫힘'이 되어 창 안에서 끌 때 새로고침이 켜졌다. 새 문서의 창 상태는 문서 시작 스크립트가 처음에 한 번 보낸다
               onLoadStart={() => {
                 failed.current = false;
-                // 새 문서에는 열린 창이 없다(창이 열린 채 다시 불러와도 당겨서 새로고침이 꺼진 채 남지 않게)
-                setModalOpen(false);
               }}
-              // 못 불러왔다(오류 안내가 뜬다). onLoadEnd보다 먼저 온다
+              // 못 불러왔다(오류 안내가 뜬다). onLoadEnd보다 먼저 온다.
+              // 오류 화면에는 열린 창이 없으므로 창 상태도 닫힘으로 둔다(오류 안내에서도 당겨서 새로고침이 되게)
               onError={() => {
                 failed.current = true;
+                setModalOpen(false);
               }}
               // ready를 보내지 못한 문서(오류 화면 등)도 다 불러오면 보여 준다
               onLoadEnd={markReady}

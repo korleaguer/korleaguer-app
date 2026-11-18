@@ -5,7 +5,7 @@
 // 몸통 모양은 화면마다 다르다(홈·뉴스·기록·내 선수·선수·기사, 그 밖은 선수 목록). 운영 휴대폰(375px) 첫 화면에서 잰 카드·줄의
 // 자리와 높이를 닮게 그려, 웹이 뜰 때 모양이 덜 바뀌게 한다(웹 뼈대 PageSkeleton과 같은 방식, #52).
 // 웹이 10초 넘게 안 뜨면 머리글 아래에 '오래 걸리고 있어요' + '다시 불러오기'를 보인다(SlowNotice).
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 import {
   AccessibilityInfo,
   Animated,
@@ -206,8 +206,8 @@ function SlowNotice({ c, onRetry, announce }: { c: Colors; onRetry: () => void; 
   );
 }
 
-/** 화면 모양에 맞는 몸통 */
-function shapeOf(kind: SkeletonKind, c: Colors) {
+/** 화면 모양에 맞는 몸통. 돌려줄 타입을 적어 두어, 모양을 새로 더하고 여기를 빠뜨리면 타입 검사가 잡는다 */
+function shapeOf(kind: SkeletonKind, c: Colors): ReactElement {
   switch (kind) {
     case "home":
       return <HomeShape c={c} />;

@@ -49,6 +49,12 @@
           }
         }
       ],
+      [
+        "expo-screen-orientation",
+        {
+          "initialOrientation": "PORTRAIT_UP"
+        }
+      ],
       "expo-font",
       "expo-status-bar",
       "expo-web-browser"

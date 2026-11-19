@@ -70,9 +70,9 @@ const APP_EVENT = "korleaguer:app";
  *   title은 문서 제목(document.title)이다. 앱이 화면 이름으로 쓴다(안드로이드 TalkBack이 새 화면 이름을 읽게).
  * - 기기 글자 크기 배율을 <html>의 CSS 변수 --app-font-scale로 넣는다(웹 globals.css가 앱 안 글자 크기에 쓴다).
  *   앱이 켜져 있는 동안 설정이 바뀌면 fontScaleScript로 다시 넣는다.
- * - 안드로이드: 웹 안 창(<dialog>를 showModal로 연 것: 경기 상세·거론 구단)이 열리고 닫힐 때 앱에 {type:"modal", open}을 보낸다.
- *   창이 열린 동안 앱이 당겨서 새로고침을 끈다. 웹 수정 없이 문서의 dialog[open]을 지켜본다(웹이 직접 보내도 같은 모양이다).
- *   새 문서마다 지켜보기를 시작할 때(DOMContentLoaded) 지금 상태를 한 번 보낸다. 앱은 이것으로 새 문서의 창 상태를 맞춘다.
+ * - 웹 안 창(<dialog>를 showModal로 연 것: 경기 상세·거론 구단)이 열려 있는지 새 문서마다(DOMContentLoaded) 한 번 {type:"modal", open}을
+ *   보낸다. 앱은 이것으로 새 문서의 창 상태를 맞춘다. 열고 닫을 때는 웹이 직접 보낸다(korleaguer-web useAppModal, #298).
+ *   안드로이드는 웹이 보내기 전부터 문서의 dialog[open]을 지켜보며 열고 닫힐 때도 보낸다(웹이 보내는 것과 같은 모양이다).
  * - 안드로이드: 웹이 세로 끌기를 직접 받는 곳(계산된 touch-action에 pan-y가 없는 요소와 그 안: 내 선수 '화면 순서' 손잡이 등)을
  *   누르면 {type:"drag", active:true}를, 손가락을 떼면(pointerup·pointercancel) false를 보낸다. 누르는 동안 앱이 당겨서 새로고침을 끈다.
  * 마지막 `true;`는 react-native-webview가 요구하는 값(없으면 iOS에서 경고).
@@ -150,12 +150,8 @@ export function appBootScript(fontScale: number): string {
     }
     requestAnimationFrame(function () { requestAnimationFrame(ready); });
     setTimeout(ready, 500);
-    // 안드로이드 당겨서 새로고침은 페이지가 맨 위면, 창 안에서 위쪽을 보려고 손가락을 아래로 끄는 손짓도 가로챈다.
-    // 그래서 창이 열린 동안은 앱이 끄도록 알린다. 창은 사용자가 눌러야 열리므로 문서가 준비된 뒤부터 본다.
-    // 열린 창을 닫지 않고 지워도(화면 이동) 알 수 있게 노드 변화도 본다
-    if (platform !== "android") return;
-    // 처음 값은 '아직 안 보냄'(null)이라 지켜보기를 시작하자마자 지금 상태를 한 번 꼭 보낸다. 앱은 새 문서마다 이 값으로
-    // 창 상태를 다시 맞춘다(앞 문서에서 창이 열린 채 다시 불러와도 꺼진 채 남지 않게). 그 뒤로는 바뀔 때만 보낸다
+    // 웹 안 창이 열려 있는지 새 문서마다 한 번 꼭 알린다(처음 값은 '아직 안 보냄' null). 앱은 이 값으로 새 문서의 창 상태를 다시
+    // 맞춘다. 앞 문서에서 창이 열린 채 다시 불러오면 웹이 '닫힘'을 보낼 틈이 없어서, 그대로 두면 밀어 닫기·아래 탭·새로고침이 막힌 채 남는다
     var modalOpen = null;
     function reportModal() {
       var open = document.querySelector("dialog[open]") !== null;
@@ -164,6 +160,10 @@ export function appBootScript(fontScale: number): string {
       window.ReactNativeWebView.postMessage(JSON.stringify({ type: "modal", open: open }));
     }
     reportModal();
+    // 안드로이드는 열고 닫힘도 스스로 지켜본다(웹이 직접 알리기 전부터 있던 것, #49). 안드로이드 당겨서 새로고침은 페이지가 맨 위면
+    // 창 안에서 위쪽을 보려고 손가락을 아래로 끄는 손짓도 가로채서, 창이 열린 동안은 앱이 끈다. 창은 사용자가 눌러야 열리므로
+    // 문서가 준비된 뒤부터 본다. 열린 창을 닫지 않고 지워도(화면 이동) 알 수 있게 노드 변화도 본다. 그 뒤로는 바뀔 때만 보낸다
+    if (platform !== "android") return;
     new MutationObserver(reportModal).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["open"] });
   }
   // 안드로이드는 이 스크립트를 문서 시작이 아니라 onPageStarted에서 evaluateJavascript로 넣어서(iOS는 문서 시작에 넣는다),
@@ -216,6 +216,19 @@ export function fontScaleScript(fontScale: number): string {
   return `document.documentElement.style.setProperty("--app-font-scale", ${JSON.stringify(String(appFontScale(fontScale)))});true;`;
 }
 
+/**
+ * 아이폰 아래 탭 막대가 웹 위에 떠서 덮는 높이(pt, 화면 아래 끝부터 홈 표시줄까지)를 <html>의 CSS 변수 --app-tab-bar로 넣는 스크립트.
+ * 웹 globals.css가 경기 창·거론 구단 창 아래 여백 등에 쓴다. 넣지 않으면 웹 기본값(84px, korleaguer-web#298).
+ * 웹뷰 안에서는 env(safe-area-inset-bottom)도 0이라(시뮬레이터 실측) 웹이 이 높이를 스스로 알 수 없다.
+ * null이면(높이를 잴 수 없게 됐다) 넣었던 값을 지워 웹 기본값으로 돌린다
+ */
+export function tabBarScript(height: number | null): string {
+  const style = "document.documentElement.style";
+  return height === null
+    ? `${style}.removeProperty("--app-tab-bar");true;`
+    : `${style}.setProperty("--app-tab-bar", ${JSON.stringify(`${Math.ceil(height)}px`)});true;`;
+}
+
 export type AppEvent =
   /** 다른 탭이나 다른 앱에 갔다가 이 탭으로 돌아왔다 → 웹이 최신 데이터로 다시 그린다 */
   | { type: "focus" }
@@ -236,7 +249,10 @@ export type WebMessage =
   | { type: "haptic"; style: HapticStyle }
   /** 이 화면을 공유해 달라(웹 머리글의 공유 버튼, korleaguer-web ShareButton). url은 우리 사이트 주소만 */
   | { type: "share"; url: string; title: string }
-  /** 웹 안 창(dialog)이 열렸다·닫혔다(appBootScript, 안드로이드만) → 열린 동안 당겨서 새로고침을 끈다 */
+  /**
+   * 웹 안 창(화면을 덮는 모달: 경기 상세·거론 구단)이 열렸다·닫혔다(웹 useAppModal, 새 문서마다 appBootScript도 한 번) →
+   * 열린 동안 그 화면 밀어 닫기를 끄고, 그 화면이 보이는 동안 아래 탭을 막는다. 안드로이드는 당겨서 새로고침도 끈다
+   */
   | { type: "modal"; open: boolean }
   /** 웹이 세로 끌기를 직접 받는 곳(끌어 옮기는 손잡이 등)을 눌렀다·뗐다(appBootScript, 안드로이드만) → 누르는 동안 당겨서 새로고침을 끈다 */
   | { type: "drag"; active: boolean };

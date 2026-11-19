@@ -6,6 +6,7 @@ import * as SystemUI from "expo-system-ui";
 import { useEffect, useMemo } from "react";
 import { Platform, useColorScheme } from "react-native";
 
+import { useModalLocked } from "@/lib/modalLock";
 import { keepSplash } from "@/lib/splash";
 import { useColors } from "@/lib/theme";
 
@@ -36,6 +37,12 @@ export default function RootLayout() {
   useEffect(() => {
     void SystemUI.setBackgroundColorAsync(colors.background).catch(() => {});
   }, [colors.background]);
+  // 보이는 화면에 웹 안 창(경기 상세·거론 구단)이 떠 있는 동안 아래 탭을 누를 수 없게 한다(모양은 그대로, modalLock).
+  // disabled는 다른 탭 고르기를 막는다(react-native-screens preventNativeSelection: 탭 그림은 바꾸지 않는다). 지금 탭 다시 누르기는
+  // 막지 못해서 그때 하는 일(쌓인 화면을 첫 화면까지 닫기·맨 위로)을 끈다. 누름 알림(tabPress)은 그대로 오므로
+  // 진동(TabStack)과 웹에 알리기(WebScreen)는 받는 쪽이 거른다
+  const locked = useModalLocked();
+  const lock = { disabled: locked, disablePopToTop: locked, disableScrollToTop: locked };
   return (
     <ThemeProvider value={navigationTheme}>
       <StatusBar style="auto" />
@@ -52,21 +59,21 @@ export default function RootLayout() {
         iconColor={{ default: colors.muted, selected: colors.accentInk }}
         labelStyle={{ default: { color: colors.muted }, selected: { color: colors.accentInk, fontWeight: "600" } }}
       >
-        <NativeTabs.Trigger name="(home)">
+        <NativeTabs.Trigger name="(home)" {...lock}>
           <NativeTabs.Trigger.Label>홈</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon src={TAB_ICONS.home} renderingMode="template" />
         </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="(players)">
+        <NativeTabs.Trigger name="(players)" {...lock}>
           <NativeTabs.Trigger.Label>선수</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon src={TAB_ICONS.players} renderingMode="template" />
         </NativeTabs.Trigger>
         {/* 세 번째 칸은 '소식' 자리로 비워 두었던 곳(11-12 결정). 기사를 선수별로 걸러 보는 웹 /news */}
-        <NativeTabs.Trigger name="(news)">
+        <NativeTabs.Trigger name="(news)" {...lock}>
           <NativeTabs.Trigger.Label>뉴스</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon src={TAB_ICONS.news} renderingMode="template" />
         </NativeTabs.Trigger>
         {/* 네 번째 칸은 옛 '내 선수' 자리. 한국인 메이저리거 역대 기록(웹 /records, 11-16·17 개편 결정) */}
-        <NativeTabs.Trigger name="(records)">
+        <NativeTabs.Trigger name="(records)" {...lock}>
           <NativeTabs.Trigger.Label>기록</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon src={TAB_ICONS.records} renderingMode="template" />
         </NativeTabs.Trigger>

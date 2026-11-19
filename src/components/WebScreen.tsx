@@ -17,7 +17,7 @@ import {
   useWindowDimensions,
   type HostInstance,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { initialWindowMetrics, useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import type { ShouldStartLoadRequest } from "react-native-webview/lib/WebViewTypes";
 
@@ -25,6 +25,7 @@ import LoadingSkeleton, { skeletonKindOf } from "@/components/LoadingSkeleton";
 import OfflineNotice from "@/components/OfflineNotice";
 import { focusLater } from "@/lib/a11y";
 import { haptic } from "@/lib/haptics";
+import { isModalLocked, setModalLock } from "@/lib/modalLock";
 import {
   APP_USER_AGENT,
   appBootScript,
@@ -35,6 +36,7 @@ import {
   isSitePath,
   offlineReason,
   parseWebMessage,
+  tabBarScript,
   webUrl,
 } from "@/lib/site";
 import { hideSplash } from "@/lib/splash";
@@ -158,6 +160,22 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
   const [atTop, setAtTop] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [webDrag, setWebDrag] = useState(false);
+  // 지금 이 화면이 보이는 중인가(active와 같은 때 바뀐다). 웹 안 창이 떠 있을 때 아래 탭을 막을지 정한다(아래)
+  const [focused, setFocused] = useState(false);
+
+  // 웹 안 창(경기 상세·거론 구단)이 떠 있는 동안(modal 메시지):
+  // - 이 화면을 밀어 닫지 못하게 한다(아이폰 왼쪽 끝 밀기, iOS 26부터는 화면 가운데에서 밀기도). 막지 않으면 창 대신 선수 화면이
+  //   통째로 닫혔다(Apple HIG Modality, 11-17 전수조사). 탭 첫 화면은 밀어 닫히지 않으므로 두지 않는다
+  // - 이 화면이 보이는 동안 아래 탭 누름을 막는다(modalLock, _layout). 위에 다른 화면을 쌓거나(창 안 기사 링크) 다른 탭으로 가면
+  //   풀고, 돌아와 다시 보이면 이 화면의 창 상태대로 다시 막는다
+  useEffect(() => {
+    if (!isRoot) navigation.setOptions({ gestureEnabled: !modalOpen });
+  }, [navigation, isRoot, modalOpen]);
+  const [lockOwner] = useState(() => Symbol("modal-lock"));
+  useEffect(() => {
+    setModalLock(lockOwner, focused && modalOpen);
+    return () => setModalLock(lockOwner, false);
+  }, [lockOwner, focused, modalOpen]);
 
   // 화면 낭독기: 웹이 뜨면 초점을 웹(첫 요소)으로 옮긴다. 그대로 두면 VoiceOver가 곧 사라질 뼈대를 읽다가,
   // 뼈대가 걷히는 순간 초점이 엉뚱한 곳으로 튄다. 처음 뜰 때(다시 불러와 뜰 때 포함)만 옮기고,
@@ -179,6 +197,19 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
     fontScaleNow.current = fontScale;
     webview.current?.injectJavaScript(fontScaleScript(fontScale));
   }, [fontScale]);
+  // 아이폰 아래 탭 막대가 웹 위에 떠서 덮는 높이(홈 표시줄 포함)를 웹 CSS 변수 --app-tab-bar로 넣는다(창 아래 여백 등, tabBarScript).
+  // 탭 화면은 expo-router가 따로 SafeAreaProvider로 감싸서 이 화면의 안전 영역 아래쪽이 곧 그 높이다(iPhone 18 Pro 83, 창 전체는 34).
+  // 탭 막대가 안전 영역에 들어 있을 때만(창 전체의 아래쪽보다 클 때) 넣고, 아니면 웹 기본값(84px)을 둔다. 창 전체 값을 모르면
+  // (initialWindowMetrics 없음) 견줄 수 없어 넣지 않는다(홈 표시줄만 잰 값을 탭 막대로 넣지 않게). 넣었다가 잴 수 없게 되면 지운다(PR #56 리뷰).
+  // 웹을 다시 불러오면 사라져서 준비될 때마다 다시 넣는다
+  const windowBottom = initialWindowMetrics?.insets.bottom;
+  const tabBar = Platform.OS === "ios" && windowBottom !== undefined && insets.bottom > windowBottom ? insets.bottom : null;
+  const tabBarNow = useRef(tabBar);
+  useEffect(() => {
+    tabBarNow.current = tabBar;
+    // 처음 그릴 때는 웹뷰가 아직 없어(started 전) 아무 일도 없고, 그 뒤로는 값이 바뀔 때만 돈다
+    webview.current?.injectJavaScript(tabBarScript(tabBar));
+  }, [tabBar]);
   // 이 값을 바꾸면 웹뷰를 새로 만든다(안드로이드에서 웹 화면을 그리던 프로세스가 죽었을 때)
   const [generation, setGeneration] = useState(0);
   // 뼈대를 몇 번 다시 덮었나. 다시 불러오기마다 늘려 뼈대를 처음 상태(불투명·깜빡임)로 새로 그린다
@@ -202,12 +233,14 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
     setReady(false);
     setSlow(false);
     setCoverCount((n) => n + 1);
+    // 지금 문서를 버리고 뼈대로 덮으니 열린 창도 없다. 새 문서가 창 상태를 보낼 때(appBootScript)까지 기다리면, 창이 열린 채
+    // 아이폰 웹 화면 프로세스가 죽었을 때(onContentProcessDidTerminate) 다시 받는 동안 밀어 닫기·아래 탭이 막힌 채 남는다(PR #56 리뷰)
+    setModalOpen(false);
     if (recreate) {
       setGeneration((n) => n + 1);
-      // 새 웹뷰는 맨 위에서 시작하고 열린 창도, 누르고 있는 손잡이도 없다. 지난 웹뷰의 스크롤 위치(맨 위 아님)나
-      // 창·끌기 상태가 남으면 안드로이드 당겨서 새로고침이 꺼진 채 남는다
+      // 새 웹뷰는 맨 위에서 시작하고 누르고 있는 손잡이도 없다. 지난 웹뷰의 스크롤 위치(맨 위 아님)나
+      // 끌기 상태가 남으면 안드로이드 당겨서 새로고침이 꺼진 채 남는다
       setAtTop(true);
-      setModalOpen(false);
       setWebDrag(false);
     } else webview.current?.reload();
   }, []);
@@ -231,6 +264,7 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
       if (focusedBefore.current) webview.current?.injectJavaScript(appEventScript({ type: "focus" }));
       focusedBefore.current = true;
       active.current = true;
+      setFocused(true);
       setStarted(true);
 
       // 안드로이드 뒤로 버튼: 이 화면 웹 안에서 뒤로 갈 곳(필터를 바꾼 기록 등)이 있으면 웹에서 뒤로,
@@ -245,6 +279,7 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
           : null;
       return () => {
         active.current = false;
+        setFocused(false);
         sub?.remove();
         // 다른 탭·화면으로 가면 이 화면에서 돌던 영상을 멈춘다. 영상이 창 안에서 돌기 때문에(allowsInlineMediaPlayback)
         // 그대로 두면 안 보이는 화면에서 소리가 계속 난다. 작은 창(PiP)으로 보는 중이면 그대로 둔다.
@@ -283,7 +318,8 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
     const tabNavigation = navigation.getParent();
     if (!tabNavigation) return;
     return tabNavigation.addListener("tabPress" as "focus", () => {
-      if (!active.current) return;
+      // 웹 안 창이 떠 있어 탭이 막혔으면(modalLock) 아무것도 하지 않는다. 창 뒤 화면이 첫 화면으로 바뀌거나 닫히지 않게
+      if (!active.current || isModalLocked()) return;
       if (isRoot) webview.current?.injectJavaScript(appEventScript({ type: "tab-root", path }));
       else if (Platform.OS === "android") router.dismissAll();
     });
@@ -390,6 +426,7 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
                   // 우리 웹이 떴다(오류 화면이 아니다). 이제부터 웹뷰 주소는 고정하고, 새 주소는 navigate로 알린다
                   setLoadedPath((loaded) => loaded ?? wantedPath);
                   webview.current?.injectJavaScript(fontScaleScript(fontScaleNow.current));
+                  if (tabBarNow.current !== null) webview.current?.injectJavaScript(tabBarScript(tabBarNow.current));
                   if (message.title) {
                     // 네이티브 화면에도 웹 화면 이름을 단다(머리글은 웹이 그려서 보이지는 않는다)
                     navigation.setOptions({ title: message.title });
@@ -439,8 +476,8 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
                 />
               )}
               // iOS: 당겨서 새로고침, 아래 탭 막대만큼 자동 여백.
-              // 왼쪽 끝에서 밀기는 하위 화면이면 네이티브 스택이 화면을 닫는다. 그래서 웹뷰의 뒤로 밀기는 탭 첫 화면에서만 켠다
-              // (첫 화면 웹 안에서 필터를 바꾼 기록을 되돌릴 때).
+              // 왼쪽 끝에서 밀기는 하위 화면이면 네이티브 스택이 화면을 닫는다(웹 안 창이 떠 있는 동안은 끈다, 위 gestureEnabled).
+              // 그래서 웹뷰의 뒤로 밀기는 탭 첫 화면에서만 켠다(첫 화면 웹 안에서 필터를 바꾼 기록을 되돌릴 때).
               pullToRefreshEnabled
               allowsBackForwardNavigationGestures={isRoot}
               contentInsetAdjustmentBehavior="automatic"

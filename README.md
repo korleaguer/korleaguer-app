@@ -76,7 +76,9 @@ CI(`.github/workflows/ci.yml`)가 PR마다 위 네 가지를 돌린다. 앱 파�
 |---|---|---|
 | 홈 | `/` | 선수 페이지 등(`/home-sub`) |
 | 선수 | `/players` | 선수 페이지 등(`/players-sub`) |
-| 기록 | `/records` | 선수 페이지 등(`/records-sub`) |
+| 뉴스 | `/news` | 기사·선수 페이지 등(`/news-sub`) |
+
+`/records`·`/my`는 탭이 아니라 쌓인 화면(뒤로 버튼 있음)으로 연다.
 
 - **화면 쌓기(토스처럼)**: 탭마다 네이티브 스택이 있다. 선수처럼 같은 사이트의 다른 화면 링크를 누르면 그 화면이 새 웹뷰로 오른쪽에서 밀려 들어온다. 왼쪽 끝에서 밀거나 웹 머리글의 '뒤로'를 누르면 닫히고, 아래 화면은 스크롤까지 그대로 다시 보인다. 같은 주소에서 `?`·`#` 뒤만 바뀌는 링크(내 선수 기간 바꾸기 등)는 쌓지 않고 그 화면 안에서 바뀐다.
 - 화면 하나가 웹뷰 하나라서 탭을 오가도 각 탭에 쌓인 화면과 스크롤이 남는다. 쌓인 화면 하나에 메모리가 30~45MB쯤 든다(시뮬레이터 실측: 탭 3개 206MB, 한 탭에 선수 화면 3장을 더 쌓으면 255MB). 메모리가 모자라면 iOS가 아래에 깔린 화면을 내리고, 다시 보일 때 새로 불러온다.
@@ -103,7 +105,7 @@ CI(`.github/workflows/ci.yml`)가 PR마다 위 네 가지를 돌린다. 앱 파�
 - 문서를 그리기 전에 `<html data-app="ios|android">`를 붙이고 `window.KORLeaguerApp = { platform, version, features }`를 둔다. 글과 틀이 준비되고(DOMContentLoaded) 화면에 한 번 그려지면(그리기 차례 두 번, 늦어도 0.5초) 앱에 `{"type":"ready","title"}`을 보낸다(웹 수정 없이 앱 스크립트가 보낸다. `title`은 `document.title`). 앱은 이때 시작 화면과 회색 뼈대를 걷고, 제목에서 뒤의 ' · KOR Leaguer'를 뺀 것을 화면 이름으로 쓴다(웹 layout의 title.template을 바꾸면 `site.ts`의 `TITLE_SUFFIX`도 바꾼다). 웹은 이 표시로 위쪽 메뉴를 숨기고 누를 때 회색 번쩍임을 끈다(웹 `globals.css`의 `html[data-app]` 규칙). 글자 선택은 누르는 것(링크·버튼·탭·메뉴 등)에서만 막아서, 기사 요약 같은 글은 길게 눌러 골라 복사하거나 '선택 항목 말하기'로 들을 수 있다. 길게 눌러 뜨는 미리보기·저장 메뉴는 링크·사진에서만 막는다.
 - `<html>`의 CSS 변수 `--app-font-scale`: 기기 글자 크기 배율(0.85~2, 기본 1). 문서 시작 스크립트가 넣고, 앱이 켜져 있는 동안 설정이 바뀌면 다시 넣는다. 웹 `globals.css`가 앱 안 글자 크기에 쓴다.
 - `<html>`의 CSS 변수 `--app-tab-bar`(아이폰): 아래 탭 막대가 웹 위에 떠서 덮는 높이(px, 화면 아래 끝부터 홈 표시줄까지, iPhone 18 Pro 83px). 탭 화면의 안전 영역 아래쪽이다(expo-router가 탭 화면마다 `SafeAreaProvider`로 감싼다). 웹이 뜰 때마다와 값이 바뀔 때 넣고, 잴 수 없게 되면 지운다(창 전체 안전 영역보다 크지 않거나 창 전체 값을 모를 때). 웹 `globals.css`가 창 아래 여백 등에 쓰고, 넣지 않으면 웹 기본값(84px)을 쓴다. 웹뷰 안에서는 `env(safe-area-inset-bottom)`도 0이라 웹이 스스로 알 수 없다.
-- `features`는 이 앱이 할 수 있는 일이다. `"stack"`(화면을 네이티브로 쌓는다, 0.2.0~), `"haptic"`(손끝 진동, #14~), `"share"`(기기 공유 창, #18~), `"news-tab"`(아래 탭에 뉴스, #41~), `"records-tab"`(아래 탭 4번째가 '기록'이라 /my는 쌓인 화면, #46~). 0.1.x에는 없으므로 웹은 값이 없으면 옛 동작을 지킨다.
+- `features`는 이 앱이 할 수 있는 일이다. `"stack"`(화면을 네이티브로 쌓는다, 0.2.0~), `"haptic"`(손끝 진동, #14~), `"share"`(기기 공유 창, #18~), `"news-tab"`(아래 탭에 뉴스, #41~), `"records-tab"`(아래 탭 4번째가 '기록'이라 /my는 쌓인 화면, #46~#59), `"three-tabs"`(아래 탭이 홈·선수·뉴스 3칸이라 /records·/my는 쌓인 화면, #60~). 0.1.x에는 없으므로 웹은 값이 없으면 옛 동작을 지킨다.
 - 링크: 같은 사이트의 다른 화면으로 가는 `<a>`를 누르면 앱 스크립트가 React보다 먼저(window capture 단계) 받아 앱에 `{"type":"open","path"}`를 보내고, 앱이 새 화면을 쌓는다. 웹 수정은 필요 없다.
 - 웹 → 앱 메시지 `{"type":"back"}`: 웹 머리글의 '뒤로'(korleaguer-web `AppBackButton`)가 `features`에 `stack`이 있을 때 보낸다. 앱은 이 화면을 닫는다.
 - 웹 → 앱 메시지 `{"type":"haptic","style":"tap"|"select"|"success"|"error"}`: 웹(korleaguer-web `src/lib/app.ts`)이 `features`에 `haptic`이 있을 때 보낸다. 앱이 손끝 진동을 울린다(tap 가벼운 톡, select 고르기 틱, success·error 성공·실패). 모르는 style은 무시한다.
@@ -123,7 +125,7 @@ src/
 │   ├── _layout.tsx       아래 네이티브 탭 3개, 상태 막대, 시작 화면 붙잡기
 │   ├── (home)/           홈 탭: _layout(스택), index(웹 /), home-sub(쌓는 화면)
 │   ├── (players)/        선수 탭: _layout(스택), players(웹 /players), players-sub
-│   └── (records)/        기록 탭: _layout(스택), records(웹 /records), records-sub
+│   └── (news)/           뉴스 탭: _layout(스택), news(웹 /news), news-sub
 ├── components/
 │   ├── TabStack.tsx      탭 하나의 화면 쌓기(네이티브 스택, 머리글은 웹이 그림)
 │   ├── WebScreen.tsx     화면 하나 = 웹뷰 하나(링크로 새 화면 쌓기, 뒤로, 새로고침, 오류 화면, 탭 이벤트)

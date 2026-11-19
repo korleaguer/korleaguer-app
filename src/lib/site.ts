@@ -43,14 +43,15 @@ const appVersion = Constants.expoConfig?.version ?? "0";
  * - "stack": 하위 화면(선수 페이지 등)을 네이티브 화면으로 쌓는다. 웹의 '뒤로' 버튼은 앱에 {type:"back"}을 보낸다.
  * - "news-tab": 아래 탭에 '뉴스'(/news)가 있다. 웹은 /news를 탭 첫 화면으로 보고('뒤로' 없음), 앱이 보내는
  *   {type:"navigate"}로 그 탭의 주소를 바꾼다(korleaguer-web#206).
- * - "records-tab": 아래 탭 4번째가 '기록'(/records)이고 '내 선수'(/my)는 탭이 아니다(#45). 웹은 /my를 쌓인 화면으로 보고
- *   '뒤로' 버튼을 보인다(korleaguer-web#267). 이 값이 없는 앱(4번째 탭이 /my)에서는 /my가 탭 첫 화면이다.
+ * - "three-tabs": 아래 탭이 홈·선수·뉴스 3칸뿐이다. 웹은 /records·/my를 쌓인 화면으로 보고 '뒤로' 버튼을 보인다(#60~).
+ * - "records-tab": 옛 값. 아래 탭 4번째가 '기록'(/records)이고 '내 선수'(/my)는 탭이 아니었다. #46~#59 빌드가 알리던 값이다
+ *   (웹은 /my를 쌓인 화면으로 보고 '뒤로' 버튼을 보였다, korleaguer-web#267). 이 값도 three-tabs도 없는 앱(4번째 탭이 /my)에서는 /my가 탭 첫 화면이다.
  */
-const APP_FEATURES = ["stack", "haptic", "share", "news-tab", "records-tab"] as const;
+const APP_FEATURES = ["stack", "haptic", "share", "news-tab", "three-tabs"] as const;
 
 /**
  * 웹뷰가 보내는 User-Agent 끝에 붙는 이름. 웹 서버 기록에서 앱 접속과 앱 기능을 구분할 때 쓴다.
- * 예: "... Mobile/15E148 KORLeaguerApp/0.2.0 (ios; stack; haptic; share; news-tab; records-tab)"
+ * 예: "... Mobile/15E148 KORLeaguerApp/0.2.0 (ios; stack; haptic; share; news-tab; three-tabs)"
  */
 export const APP_USER_AGENT = `KORLeaguerApp/${appVersion} (${[Platform.OS, ...APP_FEATURES].join("; ")})`;
 

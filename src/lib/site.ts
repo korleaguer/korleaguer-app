@@ -76,6 +76,8 @@ const APP_EVENT = "korleaguer:app";
  *   안드로이드는 웹이 보내기 전부터 문서의 dialog[open]을 지켜보며 열고 닫힐 때도 보낸다(웹이 보내는 것과 같은 모양이다).
  * - 안드로이드: 웹이 세로 끌기를 직접 받는 곳(계산된 touch-action에 pan-y가 없는 요소와 그 안: 내 선수 '화면 순서' 손잡이 등)을
  *   누르면 {type:"drag", active:true}를, 손가락을 떼면(pointerup·pointercancel) false를 보낸다. 누르는 동안 앱이 당겨서 새로고침을 끈다.
+ * - 영상이 전체 화면에 들어가거나 나올 때 {type:"fullscreen", active}를 보낸다. 앱이 이 동안만 가로 화면을 허용한다(#57).
+ *   표준(fullscreenchange)과 아이폰 영상 플레이어(webkitbeginfullscreen·webkitendfullscreen)를 모두 듣는다. 웹 수정은 필요 없다.
  * 마지막 `true;`는 react-native-webview가 요구하는 값(없으면 iOS에서 경고).
  */
 export function appBootScript(fontScale: number): string {
@@ -139,6 +141,21 @@ export function appBootScript(fontScale: number): string {
     window.addEventListener("pointerup", release, true);
     window.addEventListener("pointercancel", release, true);
   }
+  // 영상 전체 화면: 앱이 이 동안만 가로 화면을 허용한다. 이벤트가 겹쳐 와도 바뀔 때만 보낸다
+  var fullscreen = false;
+  function reportFullscreen(active) {
+    if (active === fullscreen || !window.ReactNativeWebView) return;
+    fullscreen = active;
+    window.ReactNativeWebView.postMessage(JSON.stringify({ type: "fullscreen", active: active }));
+  }
+  function onFullscreenChange() {
+    reportFullscreen(!!(document.fullscreenElement || document.webkitFullscreenElement));
+  }
+  document.addEventListener("fullscreenchange", onFullscreenChange, true);
+  document.addEventListener("webkitfullscreenchange", onFullscreenChange, true);
+  // 영상 요소의 이벤트는 위로 올라가지 않아서 capture로 듣는다(아이폰 영상 플레이어 전체 화면)
+  window.addEventListener("webkitbeginfullscreen", function () { reportFullscreen(true); }, true);
+  window.addEventListener("webkitendfullscreen", function () { reportFullscreen(false); }, true);
   function onDocumentReady() {
     // 글과 틀이 준비됐다고 앱에 알린다. 사진·로고를 다 받을 때까지(load) 기다리지 않고 바로 화면을 보여 주려고.
     // 문서가 준비된 순간에는 아직 화면에 그려지지 않았다. 바로 알리면 앱이 회색 뼈대를 걷은 뒤 빈 화면이 잠깐 보인다.
@@ -261,7 +278,9 @@ export type WebMessage =
    * 웹이 그린 첫 화면의 모양(홈 맨 위 묶음·기록 묶음 순서·내 선수 수, korleaguer-web AppShape). 화면마다 자기 몫만 보내므로 값은 선택이다 →
    * 기기에 저장해 다음 실행 때 로딩 뼈대가 그 모양으로 그려진다(shape.ts)
    */
-  | { type: "shape"; shape: ShapePatch };
+  | { type: "shape"; shape: ShapePatch }
+  /** 영상이 전체 화면에 들어갔다·나왔다(appBootScript) → 이 동안만 가로 화면을 허용한다(lib/orientation.ts) */
+  | { type: "fullscreen"; active: boolean };
 
 /** 웹 layout의 title.template("%s · KOR Leaguer")이 화면 제목 뒤에 붙이는 사이트 이름 */
 const TITLE_SUFFIX = /\s*·\s*KOR Leaguer\s*$/;
@@ -300,6 +319,7 @@ export function parseWebMessage(data: string): WebMessage | null {
       const shape = parseShapePatch(message);
       if (shape) return { type, shape };
     }
+    if (type === "fullscreen" && typeof active === "boolean") return { type, active };
     // 다른 사이트 주소를 우리 앱 이름으로 공유하게 두지 않는다
     if (type === "share" && typeof url === "string" && isOwnSite(url)) {
       return { type, url, title: typeof title === "string" ? title.slice(0, 200) : "" };

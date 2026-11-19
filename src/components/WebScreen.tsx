@@ -26,6 +26,7 @@ import OfflineNotice from "@/components/OfflineNotice";
 import { focusLater } from "@/lib/a11y";
 import { haptic } from "@/lib/haptics";
 import { isModalLocked, setModalLock } from "@/lib/modalLock";
+import { setVideoFullscreen } from "@/lib/orientation";
 import {
   APP_USER_AGENT,
   appBootScript,
@@ -445,6 +446,7 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
                 else if (message?.type === "haptic") haptic(message.style);
                 else if (message?.type === "share") shareLink(message.url);
                 else if (message?.type === "modal") setModalOpen(message.open);
+                else if (message?.type === "fullscreen") setVideoFullscreen(message.active);
                 // 신호는 웹을 거쳐 오므로, 누르자마자 빠르게 아래로 끌면 새로고침 칸이 먼저 잡을 수 있다(README 알려진 한계)
                 else if (message?.type === "drag") setWebDrag(message.active);
                 else if (message?.type === "shape") updateShape(message.shape);

@@ -230,12 +230,14 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
     setReady(false);
     setSlow(false);
     setCoverCount((n) => n + 1);
+    // 지금 문서를 버리고 뼈대로 덮으니 열린 창도 없다. 새 문서가 창 상태를 보낼 때(appBootScript)까지 기다리면, 창이 열린 채
+    // 아이폰 웹 화면 프로세스가 죽었을 때(onContentProcessDidTerminate) 다시 받는 동안 밀어 닫기·아래 탭이 막힌 채 남는다(PR #56 리뷰)
+    setModalOpen(false);
     if (recreate) {
       setGeneration((n) => n + 1);
-      // 새 웹뷰는 맨 위에서 시작하고 열린 창도, 누르고 있는 손잡이도 없다. 지난 웹뷰의 스크롤 위치(맨 위 아님)나
-      // 창·끌기 상태가 남으면 안드로이드 당겨서 새로고침이 꺼진 채 남는다
+      // 새 웹뷰는 맨 위에서 시작하고 누르고 있는 손잡이도 없다. 지난 웹뷰의 스크롤 위치(맨 위 아님)나
+      // 끌기 상태가 남으면 안드로이드 당겨서 새로고침이 꺼진 채 남는다
       setAtTop(true);
-      setModalOpen(false);
       setWebDrag(false);
     } else webview.current?.reload();
   }, []);

@@ -219,10 +219,14 @@ export function fontScaleScript(fontScale: number): string {
 /**
  * 아이폰 아래 탭 막대가 웹 위에 떠서 덮는 높이(pt, 화면 아래 끝부터 홈 표시줄까지)를 <html>의 CSS 변수 --app-tab-bar로 넣는 스크립트.
  * 웹 globals.css가 경기 창·거론 구단 창 아래 여백 등에 쓴다. 넣지 않으면 웹 기본값(84px, korleaguer-web#298).
- * 웹뷰 안에서는 env(safe-area-inset-bottom)도 0이라(시뮬레이터 실측) 웹이 이 높이를 스스로 알 수 없다
+ * 웹뷰 안에서는 env(safe-area-inset-bottom)도 0이라(시뮬레이터 실측) 웹이 이 높이를 스스로 알 수 없다.
+ * null이면(높이를 잴 수 없게 됐다) 넣었던 값을 지워 웹 기본값으로 돌린다
  */
-export function tabBarScript(height: number): string {
-  return `document.documentElement.style.setProperty("--app-tab-bar", ${JSON.stringify(`${Math.ceil(height)}px`)});true;`;
+export function tabBarScript(height: number | null): string {
+  const style = "document.documentElement.style";
+  return height === null
+    ? `${style}.removeProperty("--app-tab-bar");true;`
+    : `${style}.setProperty("--app-tab-bar", ${JSON.stringify(`${Math.ceil(height)}px`)});true;`;
 }
 
 export type AppEvent =

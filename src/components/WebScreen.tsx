@@ -199,13 +199,16 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
   }, [fontScale]);
   // 아이폰 아래 탭 막대가 웹 위에 떠서 덮는 높이(홈 표시줄 포함)를 웹 CSS 변수 --app-tab-bar로 넣는다(창 아래 여백 등, tabBarScript).
   // 탭 화면은 expo-router가 따로 SafeAreaProvider로 감싸서 이 화면의 안전 영역 아래쪽이 곧 그 높이다(iPhone 18 Pro 83, 창 전체는 34).
-  // 탭 막대가 안전 영역에 들어 있을 때만(창 전체의 아래쪽보다 클 때) 넣고, 아니면 웹 기본값(84px)을 둔다. 웹을 다시 불러오면 사라져서
-  // 준비될 때마다 다시 넣는다
-  const tabBar = Platform.OS === "ios" && insets.bottom > (initialWindowMetrics?.insets.bottom ?? 0) ? insets.bottom : null;
+  // 탭 막대가 안전 영역에 들어 있을 때만(창 전체의 아래쪽보다 클 때) 넣고, 아니면 웹 기본값(84px)을 둔다. 창 전체 값을 모르면
+  // (initialWindowMetrics 없음) 견줄 수 없어 넣지 않는다(홈 표시줄만 잰 값을 탭 막대로 넣지 않게). 넣었다가 잴 수 없게 되면 지운다(PR #56 리뷰).
+  // 웹을 다시 불러오면 사라져서 준비될 때마다 다시 넣는다
+  const windowBottom = initialWindowMetrics?.insets.bottom;
+  const tabBar = Platform.OS === "ios" && windowBottom !== undefined && insets.bottom > windowBottom ? insets.bottom : null;
   const tabBarNow = useRef(tabBar);
   useEffect(() => {
     tabBarNow.current = tabBar;
-    if (tabBar !== null) webview.current?.injectJavaScript(tabBarScript(tabBar));
+    // 처음 그릴 때는 웹뷰가 아직 없어(started 전) 아무 일도 없고, 그 뒤로는 값이 바뀔 때만 돈다
+    webview.current?.injectJavaScript(tabBarScript(tabBar));
   }, [tabBar]);
   // 이 값을 바꾸면 웹뷰를 새로 만든다(안드로이드에서 웹 화면을 그리던 프로세스가 죽었을 때)
   const [generation, setGeneration] = useState(0);

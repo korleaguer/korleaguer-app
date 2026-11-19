@@ -112,6 +112,7 @@ CI(`.github/workflows/ci.yml`)가 PR마다 위 네 가지를 돌린다. 앱 파�
 - 웹 → 앱 메시지 `{"type":"share","url","title"}`: 웹 머리글의 공유 버튼(korleaguer-web `ShareButton`)이 `features`에 `share`가 있을 때 보낸다. 앱은 우리 사이트 주소일 때만 기기 공유 창을 연다(링크 하나만 넘겨 카톡 등이 미리보기 카드를 붙이게).
 - User-Agent 끝에 `KORLeaguerApp/<버전> (<ios|android>; <기능>…)`를 붙인다. 예: `KORLeaguerApp/0.2.0 (ios; stack; haptic; share)`.
 - 이벤트: `window`에 `korleaguer:app` CustomEvent를 보낸다. `detail`은 `{ type: "focus" }`(탭이나 앱에 돌아옴) 또는 `{ type: "tab-root", path }`(지금 탭을 다시 누름).
+- 웹 → 앱 메시지 `{"type":"fullscreen","active"}`: 영상이 전체 화면에 들어가거나 나올 때 앱 스크립트가 보낸다(표준 `fullscreenchange`와 아이폰 영상 플레이어의 `webkitbeginfullscreen`·`webkitendfullscreen`을 듣는다. 웹 수정은 필요 없다). 앱은 이 동안만 가로 화면을 허용하고(`expo-screen-orientation`, `src/lib/orientation.ts`) 나오면 세로로 되돌린다. 그 밖의 화면은 기기를 돌려도 세로다. `expo-screen-orientation`은 Expo Go에도 들어 있어 Expo Go로 열면 이 동작은 된다. 다만 설치한 앱(`expo run:ios`)은 시작 방향을 세로로 못 박는 설정(app.json 플러그인)이 앱 껍데기에 들어가므로 앱을 다시 빌드·설치해야 보인다.
 - 이 약속은 `src/lib/site.ts` 한 곳에 있다. 바꾸면 웹도 함께 바꾼다.
 
 ## 구조
@@ -132,6 +133,7 @@ src/
 └── lib/
     ├── site.ts           웹 주소, 웹과의 약속(표시·기능·메시지·이벤트·User-Agent)
     ├── haptics.ts        손끝 진동(tap·select·success·error)
+    ├── orientation.ts    영상 전체 화면일 때만 가로 허용(그 밖엔 세로 잠금)
     ├── a11y.ts           화면 낭독기 초점 옮기기(오류·안내가 저절로 나타날 때)
     ├── modalLock.ts      보이는 화면에 웹 안 창이 떠 있나(떠 있는 동안 아래 탭을 막는다)
     ├── tabs.ts           탭 3개와 각 탭의 첫 화면·쌓는 화면 경로
@@ -153,6 +155,6 @@ assets/brand/mark.svg     로고 원본(혜성 공). 바꾸면 scripts/brand-ass
 - 웹 안 창이 떠 있는 동안 막힌 아래 탭에도 화면 낭독기 초점은 간다(두 번 눌러도 아무 일이 없다). 탭 막대 모양은 그대로 두고 낭독기에서만 숨기는 속성은 NativeTabs에서 찾지 못했다(`hidden`은 탭 막대 자체를 숨긴다).
 - 쌓는 화면은 링크(`<a>`)를 누를 때만 생긴다. 웹 코드가 `router.push`로 옮기는 화면은 그 화면 안에서 바뀐다.
 - 웹 서버가 오류 페이지(502 등)로 답하면 앱 안내 대신 그 페이지가 보인다. 웹뷰는 답이 온 것을 '못 불러옴'으로 보지 않는다(`onHttpError`로 따로 다뤄야 한다).
-- 지금은 아이폰 전용(iPad 미지원), 세로 화면만.
+- 지금은 아이폰 전용(iPad 미지원). 앱은 세로 고정이고, 웹 속 영상이 전체 화면에 들어가 있는 동안만 가로를 허용한다(아래 '웹과의 약속').
 - 스토어에 올리려면 애플 개발자 등록(연 $99)·구글 플레이 등록(1회 $25)이 필요하다. 웹을 감싸기만 한 앱은 애플 심사(4.2 최소 기능)에서 거절될 수 있어, 푸시 알림 같은 앱만의 기능을 붙인 뒤 올린다.
 - 앱 아이콘의 글꼴은 Pretendard(SIL OFL)다.

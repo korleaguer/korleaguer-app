@@ -303,17 +303,84 @@ function ArticleRow({ c, first }: { c: Colors; first: boolean }) {
   );
 }
 
-/** 성적표 한 줄(웹 홈 SeasonReportList, 접힌 줄): 44 사진, 이름·시즌 판정·숫자 세 줄, 오른쪽 달마다 막대 자리 */
-function ReportRow({ c, first }: { c: Colors; first: boolean }) {
+/** 글 한 줄 자리: 줄 높이(h)만큼 칸을 잡고 그 가운데 회색 막대를 둔다(웹 PageSkeleton의 Line) */
+function TextLine({ c, h, w, bh, mt = 0 }: { c: Colors; h: number; w: DimensionValue; bh: number; mt?: number }) {
   return (
-    <View style={[styles.reportRow, ruleAbove(c, first)]}>
-      <Bone c={c} w={44} h={44} r={22} />
-      <View style={styles.flex}>
-        <Bone c={c} w={64} h={20} r={8} />
-        <Bone c={c} w={112} h={14} mt={8} />
-        <Bone c={c} w={150} h={12} mt={8} />
+    <View style={{ height: h, marginTop: mt, justifyContent: "center" }}>
+      <Bone c={c} w={w} h={bh} />
+    </View>
+  );
+}
+
+/**
+ * 성적표 한 줄(웹 홈 SeasonReportList, 웹 PageSkeleton의 ReportRowSkeleton과 같은 높이): 44 사진, 이름 줄(22)과 둘째 줄부터 widths의
+ * 막대 줄(20), 오른쪽 달마다 막대 자리 84×30. second면 사진만큼 들인 아래 줄(거론 구단·이번 겨울 기사, 24), open이면 막대 자리에 '접기'와
+ * 아래 펼친 곳(ReportPanel, 아이폰 시뮬레이터 실측으로 웹 뼈대보다 촘촘하다). 위 12, 아래 12(second면 4+8)
+ */
+function ReportRow({ c, first, lines, second = false, open = false }: { c: Colors; first: boolean; lines: number[]; second?: boolean; open?: boolean }) {
+  return (
+    <View style={ruleAbove(c, first)}>
+      <View style={[styles.reportRow, { paddingBottom: second ? 4 : 12 }]}>
+        <Bone c={c} w={44} h={44} r={22} />
+        <View style={styles.flex}>
+          <TextLine c={c} h={22} w={72} bh={16} />
+          {lines.map((w, i) => (
+            <TextLine key={i} c={c} h={20} w={w} bh={12} />
+          ))}
+        </View>
+        {open ? (
+          <View style={styles.reportFold}>
+            <Bone c={c} w={40} h={16} />
+          </View>
+        ) : (
+          <Bone c={c} w={84} h={30} />
+        )}
       </View>
-      <Bone c={c} w={84} h={30} />
+      {second ? (
+        <View style={styles.reportSecond}>
+          <TextLine c={c} h={24} w="85%" bh={12} />
+        </View>
+      ) : null}
+      {open ? <ReportPanel c={c} /> : null}
+    </View>
+  );
+}
+
+/** 펼친 곳: 한 줄 흐름 → 달별 막대(범례·여섯 칸) → MLB 안 위치 세 줄 → 선 아래 별·링크(웹 ReportPanelSkeleton) */
+function ReportPanel({ c }: { c: Colors }) {
+  return (
+    <View>
+      <TextLine c={c} h={22} w={240} bh={16} />
+      <View style={[styles.rowBetween, { height: 16, marginTop: 12 }]}>
+        <Bone c={c} w={64} h={12} />
+        <Bone c={c} w={96} h={12} />
+      </View>
+      <View style={styles.panelBars}>
+        {[24, 22, 28, 16, 20, 10].map((h, i) => (
+          <View key={i} style={styles.panelBarCol}>
+            <Bone c={c} w={24} h={12} />
+            <View style={{ width: "100%", height: h, borderTopLeftRadius: 5, borderTopRightRadius: 5, backgroundColor: c.surface2 }} />
+            <Bone c={c} w={20} h={10} />
+          </View>
+        ))}
+      </View>
+      <TextLine c={c} h={16} w={192} bh={12} mt={4} />
+      <View style={{ marginTop: 6 }}>
+        <TextLine c={c} h={20} w={112} bh={12} />
+        {[0, 1, 2].map((i) => (
+          <View key={i} style={styles.panelRow}>
+            <Bone c={c} w={32} h={12} />
+            <View style={styles.flex}>
+              <Bone c={c} w="100%" h={8} />
+            </View>
+            <Bone c={c} w={48} h={12} />
+          </View>
+        ))}
+      </View>
+      <View style={[styles.rowBetween, { height: 43, marginTop: 16, paddingTop: 4, borderTopWidth: 1, borderTopColor: c.line }]}>
+        <Bone c={c} w={24} h={24} r={12} />
+        <Bone c={c} w={80} h={14} />
+      </View>
     </View>
   );
 }
@@ -404,11 +471,16 @@ function ReportBlock({ c, mt }: { c: Colors; mt: number }) {
         <Bone c={c} w={72} h={14} onPage />
       </View>
       <View style={[styles.card, styles.reportCard, { backgroundColor: c.surface }]}>
-        <Bone c={c} w={230} h={12} mt={12} />
-        <View style={styles.reportRows}>
-          {[0, 1, 2, 3].map((i) => (
-            <ReportRow key={i} c={c} first={i === 0} />
-          ))}
+        <View style={{ height: 28, paddingTop: 8, justifyContent: "center" }}>
+          <Bone c={c} w={256} h={12} />
+        </View>
+        <View>
+          <ReportRow c={c} first lines={[160]} second open />
+          <ReportRow c={c} first={false} lines={[112]} second />
+          <ReportRow c={c} first={false} lines={[128, 96, 144]} />
+          <ReportRow c={c} first={false} lines={[112, 80, 160]} />
+          <ReportRow c={c} first={false} lines={[144]} second />
+          <ReportRow c={c} first={false} lines={[96, 160]} second />
         </View>
       </View>
     </>
@@ -577,7 +649,7 @@ function NextBlock({ c, mt }: { c: Colors; mt: number }) {
 /**
  * 내 선수(웹 /my): 제목 줄('내 선수' + 두 줄 설명, 오른쪽 '선수 고르기' 흰 알약)과 웹이 알려 준 내 선수 수(count)만큼의 선수 카드
  * (위 92 팀 색 무대, 이름·팀과 별 자리, 소식 알약, 큰 숫자와 숫자 셋 상자). 화면에 보이는 것보다 많이 그려 봐야 소용없어 세 장까지만 그린다.
- * 0명이면 웹은 카드 대신 열린 선수 고르기 목록(안내 두 줄과 선수 여섯 줄)과 '아직 내 선수가 없어요' 카드를 그린다.
+ * 0명이면 웹은 카드 대신 열린 선수 고르기 목록(안내 한 줄과 선수 여섯 줄)과 '아직 내 선수가 없어요' 카드를 그린다.
  * 기간이 뜻 있는 때(시즌 중)는 머리 줄 아래 기간 알약(높이 40, 아래 16)이 더 있지만 앱은 시기를 몰라 그리지 않는다
  */
 function MyShape({ c, count }: { c: Colors; count: number }) {
@@ -618,14 +690,13 @@ function MyShape({ c, count }: { c: Colors; count: number }) {
   );
 }
 
-/** 내 선수 0명: 열린 선수 고르기 카드(높이 405.5: 안내 두 줄 46, 선수 줄 여섯 개 57.25)와 아래 안내 카드(158.1) */
+/** 내 선수 0명: 열린 선수 고르기 카드(높이 389.5: 안내 한 줄 30, 선수 줄 여섯 개 57.25. 아이폰 시뮬레이터 실측 — 좁은 휴대폰에서는 안내가 두 줄로 접히기도 한다)와 아래 안내 카드(158.1) */
 function MyPicker({ c }: { c: Colors }) {
   return (
     <>
       <View style={[styles.card, styles.pickerCard, { backgroundColor: c.surface }]}>
         <View style={styles.pickerNote}>
-          <Bone c={c} w="92%" h={12} />
-          <Bone c={c} w="40%" h={12} mt={8} />
+          <Bone c={c} w="86%" h={12} />
         </View>
         {[0, 1, 2, 3, 4, 5].map((i) => (
           <View key={i} style={styles.pickerRow}>
@@ -828,16 +899,21 @@ const styles = StyleSheet.create({
   floorRow: { height: 70.2, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12 },
   leaderRow: { flexDirection: "row", gap: 10 },
   leaderCard: { flex: 1, height: 119.6, padding: 14 },
-  // 내 선수 0명: 선수 고르기 카드(위 12, 안쪽 8, 안내 칸 46)와 안내 카드(위 16, 높이 158.1)
+  // 내 선수 0명: 선수 고르기 카드(위 12, 안쪽 8, 안내 칸 30)와 안내 카드(위 16, 높이 158.1)
   pickerCard: { marginTop: 12, padding: 8 },
-  pickerNote: { height: 46, paddingHorizontal: 8, paddingTop: 4, justifyContent: "center" },
+  pickerNote: { height: 30, paddingHorizontal: 8, paddingTop: 4, justifyContent: "center" },
   pickerRow: { height: 57.25, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 8 },
   emptyCard: { marginTop: 16, height: 158.1, alignItems: "center", justifyContent: "center" },
   // 성적표 한 줄 요약('2027 개막 D-…' + '내 선수 n명')
   summaryLine: { height: 24, marginTop: 8, paddingHorizontal: 4 },
+  // 성적표 카드: 한 장 안 줄 목록(375px에서 성적표 섹션 1,110, 카드 1,040: 웹 PageSkeleton HomeSkeleton과 같다)
   reportCard: { marginTop: 12, paddingHorizontal: 16, paddingBottom: 4 },
-  reportRows: { marginTop: 4 },
-  reportRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14 },
+  reportRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingTop: 12 },
+  reportFold: { width: 84, alignSelf: "flex-start", alignItems: "flex-end" },
+  reportSecond: { paddingBottom: 8, paddingLeft: 56 },
+  panelBars: { height: 86, marginTop: 6, flexDirection: "row", alignItems: "flex-end" },
+  panelBarCol: { flex: 1, alignItems: "center", gap: 6, paddingHorizontal: 9 },
+  panelRow: { height: 22, marginTop: 8, flexDirection: "row", alignItems: "center", gap: 12 },
   // 옆으로 미는 알약 줄: 몸통 오른쪽 여백까지 넓혀 화면 끝에서 잘리게
   pillRow: { flexDirection: "row", marginRight: -BODY_PAD_X, overflow: "hidden" },
   // 선수 알약: 왼쪽에 24 사진 자리

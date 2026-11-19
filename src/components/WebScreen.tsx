@@ -40,6 +40,7 @@ import {
   tabBarScript,
   webUrl,
 } from "@/lib/site";
+import { updateShape } from "@/lib/shape";
 import { hideSplash } from "@/lib/splash";
 import { TABS, tabOfRoot, type TabId } from "@/lib/tabs";
 import { useColors, type Colors } from "@/lib/theme";
@@ -448,6 +449,7 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
                 else if (message?.type === "fullscreen") setVideoFullscreen(message.active);
                 // 신호는 웹을 거쳐 오므로, 누르자마자 빠르게 아래로 끌면 새로고침 칸이 먼저 잡을 수 있다(README 알려진 한계)
                 else if (message?.type === "drag") setWebDrag(message.active);
+                else if (message?.type === "shape") updateShape(message.shape);
               }}
               // 불러오기를 새로 시작했다(다시 불러오기·당겨서 새로고침 포함). 지난 실패는 잊는다.
               // 창 상태(modalOpen)는 여기서 되돌리지 않는다. 안드로이드는 이 이벤트를 새 문서뿐 아니라 주소 기록이 바뀔 때마다

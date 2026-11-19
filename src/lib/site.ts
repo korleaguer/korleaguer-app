@@ -3,6 +3,7 @@ import Constants from "expo-constants";
 import { Platform } from "react-native";
 
 import { isHapticStyle, type HapticStyle } from "@/lib/haptics";
+import { parseShapePatch, type ShapePatch } from "@/lib/shape";
 
 /**
  * 웹 주소. 기본은 운영 주소이고, 개발 때는 EXPO_PUBLIC_WEB_URL로 바꾼다.
@@ -273,6 +274,11 @@ export type WebMessage =
   | { type: "modal"; open: boolean }
   /** 웹이 세로 끌기를 직접 받는 곳(끌어 옮기는 손잡이 등)을 눌렀다·뗐다(appBootScript, 안드로이드만) → 누르는 동안 당겨서 새로고침을 끈다 */
   | { type: "drag"; active: boolean }
+  /**
+   * 웹이 그린 첫 화면의 모양(홈 맨 위 묶음·기록 묶음 순서·내 선수 수, korleaguer-web AppShape). 화면마다 자기 몫만 보내므로 값은 선택이다 →
+   * 기기에 저장해 다음 실행 때 로딩 뼈대가 그 모양으로 그려진다(shape.ts)
+   */
+  | { type: "shape"; shape: ShapePatch }
   /** 영상이 전체 화면에 들어갔다·나왔다(appBootScript) → 이 동안만 가로 화면을 허용한다(lib/orientation.ts) */
   | { type: "fullscreen"; active: boolean };
 
@@ -309,6 +315,10 @@ export function parseWebMessage(data: string): WebMessage | null {
     if (type === "haptic" && isHapticStyle(style)) return { type, style };
     if (type === "modal" && typeof open === "boolean") return { type, open };
     if (type === "drag" && typeof active === "boolean") return { type, active };
+    if (type === "shape") {
+      const shape = parseShapePatch(message);
+      if (shape) return { type, shape };
+    }
     if (type === "fullscreen" && typeof active === "boolean") return { type, active };
     // 다른 사이트 주소를 우리 앱 이름으로 공유하게 두지 않는다
     if (type === "share" && typeof url === "string" && isOwnSite(url)) {

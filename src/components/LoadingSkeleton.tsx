@@ -9,7 +9,8 @@
 // 그래서 두 뼈대가 같은 모양이어야 이어 보인다. 한쪽 모양을 바꾸면 다른 쪽도 같이 바꾼다.
 // 웹은 시기와 고른 선수에 따라 다르게 그린다: 홈 맨 위(포스팅 카드·성적표·시즌 중 층), 기록 탭 묶음 순서(시즌 중엔 '다음에 넘을
 // 기록'이 먼저), 내 선수(0명이면 선수 고르기 목록). 앱은 웹이 뜨기 전에 모양을 골라야 하는데 그 값(api가 정하는 시기, httpOnly
-// 쿠키에 든 선수)을 알 수 없다. 그래서 2026-27 비시즌(포스팅 중)에 선수를 고른 화면을 따른다.
+// 쿠키에 든 선수)을 알 수 없다. 그래서 웹이 앱 안에서 첫 화면을 그릴 때 알려 준 모양(WebMessage "shape")을 기기에 저장해 두고
+// 다음 실행 때 그 모양으로 그린다(lib/shape.ts, #54). 저장값이 없으면 2026-27 비시즌(포스팅 중)에 선수를 고른 화면이다.
 // 웹이 10초 넘게 안 뜨면 머리글 아래에 '오래 걸리고 있어요' + '다시 불러오기'를 보인다(SlowNotice).
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import {
@@ -27,6 +28,7 @@ import {
 
 import PillButton from "@/components/PillButton";
 import { useAccessibilityFocus } from "@/lib/a11y";
+import { useSkeletonShape, type HomeTop, type RecordBlock, type SkeletonShape } from "@/lib/shape";
 import { MAX_FONT_SCALE, appFontScale } from "@/lib/site";
 import type { Colors } from "@/lib/theme";
 
@@ -99,6 +101,7 @@ export default function LoadingSkeleton({ kind, colors, done, top, onBack, anima
   const showWordmark = width >= 384;
   const bodyRef = useRef<HostInstance>(null);
   useAccessibilityFocus(bodyRef, refocus && !done);
+  const shape = useSkeletonShape();
 
   // 회색 상자가 은은하게 깜빡인다(웹 LoadingBlock의 animate-pulse처럼). 기기의 '동작 줄이기'가 켜져 있으면 가만히 둔다
   useEffect(() => {
@@ -186,7 +189,7 @@ export default function LoadingSkeleton({ kind, colors, done, top, onBack, anima
         accessibilityLabel="불러오는 중"
         style={[styles.body, { opacity: pulse }]}
       >
-        {shapeOf(kind, colors)}
+        {shapeOf(kind, colors, shape)}
       </Animated.View>
     </Animated.View>
   );
@@ -215,16 +218,16 @@ function SlowNotice({ c, onRetry, announce }: { c: Colors; onRetry: () => void; 
 }
 
 /** 화면 모양에 맞는 몸통. 돌려줄 타입을 적어 두어, 모양을 새로 더하고 여기를 빠뜨리면 타입 검사가 잡는다 */
-function shapeOf(kind: SkeletonKind, c: Colors): ReactElement {
+function shapeOf(kind: SkeletonKind, c: Colors, shape: SkeletonShape): ReactElement {
   switch (kind) {
     case "home":
-      return <HomeShape c={c} />;
+      return <HomeShape c={c} top={shape.home} />;
     case "news":
       return <NewsShape c={c} />;
     case "records":
-      return <RecordsShape c={c} />;
+      return <RecordsShape c={c} order={shape.records} />;
     case "my":
-      return <MyShape c={c} />;
+      return <MyShape c={c} count={shape.my} />;
     case "player":
       return <PlayerShape c={c} />;
     case "article":
@@ -316,14 +319,31 @@ function ReportRow({ c, first }: { c: Colors; first: boolean }) {
 }
 
 /**
- * 홈(웹 /): 비시즌 운영 화면을 닮게. 맨 위 'MLB 도전' 묶음(제목 줄, '포스팅 n명' 흰 알약, 팀 색 띠와 76 사진이 있는 카드:
- * 이름 줄, D-day와 마감 시각, 거론 구단 알약, 관련 기사 두 줄, '전체 기사 보기')과 그 아래 '시즌 성적표'(제목 줄, 한 줄 요약,
- * 카드 한 장 안 선수 줄 목록). 맨 위 카드는 포스팅 협상 마감 60일 뒤까지만 있고(api PostingFinder), 그 뒤 비시즌에는 성적표가,
- * 시즌 중에는 층 카드가 맨 위라 모양이 꽤 다르다. 앱은 시기를 모르므로 웹 뼈대(HomeSkeleton)처럼 이 카드로 둔다(맨 위 주석).
- * 웹 HomeSkeleton의 성적표 자리는 아직 옛 카드 격자라(korleaguer-web#295에서 목록으로 바꾼다), 성적표는 운영 화면(카드 한 장 안
- * 줄 목록)을 따른다
+ * 홈(웹 /). 맨 위 묶음은 웹이 알려 준 모양(top)을 따른다(lib/shape.ts):
+ * - posting: 'MLB 도전' 묶음(제목 줄, '포스팅 n명' 흰 알약, 팀 색 띠와 76 사진이 있는 카드: 이름 줄, D-day와 마감 시각, 거론 구단
+ *   알약, 관련 기사 두 줄, '전체 기사 보기') 아래에 성적표. 포스팅 협상 마감 60일 뒤까지만 있다(api PostingFinder)
+ * - report: 그 뒤 비시즌(포스팅 선수 없음). 성적표('시즌 성적표' 제목 줄, 한 줄 요약, 카드 한 장 안 선수 줄 목록)가 맨 위
+ * - season: 시즌 중. '지금 어디서 뛰나' 층(제목, '내 선수 n명' 줄, 층 묶음마다 머리 줄과 선수 카드)과 '한국 선수 중 1위' 카드 넷
+ * 웹 HomeSkeleton(Suspense 뼈대)은 시기를 모르고 posting 모양으로 고정이라, 저장값이 없거나 posting일 때 두 뼈대가 이어 보인다
  */
-function HomeShape({ c }: { c: Colors }) {
+function HomeShape({ c, top }: { c: Colors; top: HomeTop }) {
+  switch (top) {
+    case "posting":
+      return (
+        <>
+          <PostingBlock c={c} />
+          <ReportBlock c={c} mt={28} />
+        </>
+      );
+    case "report":
+      return <ReportBlock c={c} mt={0} />;
+    case "season":
+      return <SeasonBlock c={c} />;
+  }
+}
+
+/** 홈 맨 위 MLB 도전 묶음 */
+function PostingBlock({ c }: { c: Colors }) {
   return (
     <>
       <SectionHead c={c} w={150} aside={120} />
@@ -370,7 +390,15 @@ function HomeShape({ c }: { c: Colors }) {
           </View>
         </View>
       </BandCard>
-      <SectionHead c={c} w={142} aside={125} mt={28} />
+    </>
+  );
+}
+
+/** 비시즌 성적표 묶음. 맨 위에 올 때는 mt 0, MLB 도전 묶음 아래면 28 */
+function ReportBlock({ c, mt }: { c: Colors; mt: number }) {
+  return (
+    <>
+      <SectionHead c={c} w={142} aside={125} mt={mt} />
       <View style={[styles.rowBetween, styles.summaryLine]}>
         <Bone c={c} w={200} h={12} onPage />
         <Bone c={c} w={72} h={14} onPage />
@@ -383,6 +411,58 @@ function HomeShape({ c }: { c: Colors }) {
           ))}
         </View>
       </View>
+    </>
+  );
+}
+
+/** 층 한 묶음의 선수 줄(웹 시즌 중 홈 층: 아이폰 시뮬레이터 실측 줄 높이 70.2, 줄 사이 선 포함). 사진 44, 이름·팀·마지막 경기 두 줄, 오른쪽 며칠째 */
+function FloorRow({ c, first }: { c: Colors; first: boolean }) {
+  return (
+    <View style={[styles.floorRow, ruleAbove(c, first)]}>
+      <Bone c={c} w={44} h={44} r={22} />
+      <View style={styles.flex}>
+        <Bone c={c} w={64} h={18} />
+        <Bone c={c} w={190} h={14} mt={8} />
+      </View>
+      <Bone c={c} w={36} h={14} />
+    </View>
+  );
+}
+
+/** 시즌 중 홈 맨 위: 층 묶음 세 개(선수 줄 2·1·3, 묶음 사이 12)와 '한국 선수 중 1위' 카드 2×2(운영 11-19 시즌 중 장면을 375px에서 잰 값) */
+function SeasonBlock({ c }: { c: Colors }) {
+  return (
+    <>
+      <SectionHead c={c} w={126} aside={131} />
+      <View style={styles.floorMine}>
+        <Bone c={c} w={56} h={14} onPage />
+      </View>
+      {[2, 1, 3].map((rows, group) => (
+        <View key={group} style={{ marginTop: group === 0 ? 8 : 12 }}>
+          <View style={styles.floorHead}>
+            <Bone c={c} w={group === 0 ? 76 : 48} h={14} onPage />
+            <Bone c={c} w={18} h={14} onPage />
+          </View>
+          <View style={[styles.card, styles.floorCard, { backgroundColor: c.surface }]}>
+            {Array.from({ length: rows }, (_, i) => (
+              <FloorRow key={i} c={c} first={i === 0} />
+            ))}
+          </View>
+        </View>
+      ))}
+      <SectionHead c={c} w={123} aside={53} mt={28} />
+      {[0, 1].map((row) => (
+        <View key={row} style={[styles.leaderRow, { marginTop: 10 }]}>
+          {[0, 1].map((col) => (
+            <View key={col} style={[styles.card, styles.leaderCard, { backgroundColor: c.surface }]}>
+              <Bone c={c} w={36} h={14} />
+              <Bone c={c} w={70} h={12} mt={6} />
+              <Bone c={c} w={88} h={40} r={8} mt={14} />
+              <Bone c={c} w={100} h={14} mt={12} />
+            </View>
+          ))}
+        </View>
+      ))}
     </>
   );
 }
@@ -423,11 +503,12 @@ function NewsShape({ c }: { c: Colors }) {
 }
 
 /**
- * 기록 탭(웹 /records): 제목, 한 줄 설명, '올해 넘은 기록'(28 사진·이름·종목·넘은 기록·때가 한 줄씩인 카드)과 '더 보기',
- * '내년에 넘을 기록'(44 사진·두 줄·오른쪽 남은 수가 있는 카드). 비시즌 순서다: 시즌 중에는 웹이 '다음에 넘을 기록'을 먼저 그리고,
- * 넘은 기록이 아직 없으면(개막 직후) 그 묶음을 뺀다(맨 위 주석). 웹 RecordsSkeleton은 두 묶음을 같은 줄 모양으로 그린다
+ * 기록 탭(웹 /records): 제목, 한 줄 설명, 웹이 알려 준 순서(order)의 묶음들. '올해 넘은 기록'(28 사진·이름·종목·넘은 기록·때가 한 줄씩인
+ * 카드와 '더 보기')과 '내년에 넘을 기록'(44 사진·두 줄·오른쪽 남은 수가 있는 카드)이다. 비시즌은 넘은 기록이 먼저, 시즌 중에는
+ * 다음에 넘을 기록이 먼저이고 넘은 기록이 아직 없으면(개막 직후) 그 묶음이 빠진다(lib/shape.ts). 웹 RecordsSkeleton은 두 묶음을
+ * 같은 줄 모양으로 그린다
  */
-function RecordsShape({ c }: { c: Colors }) {
+function RecordsShape({ c, order }: { c: Colors; order: RecordBlock[] }) {
   return (
     <>
       <View style={styles.inset}>
@@ -436,7 +517,19 @@ function RecordsShape({ c }: { c: Colors }) {
       <View style={[styles.textLine, styles.inset, { marginTop: 16 }]}>
         <Bone c={c} w={180} h={13} onPage />
       </View>
-      <SectionHead c={c} w={158} aside={26} mt={16} />
+      {order.map((block, index) => {
+        const mt = index === 0 ? 16 : 28;
+        return block === "passed" ? <PassedBlock key={block} c={c} mt={mt} /> : <NextBlock key={block} c={c} mt={mt} />;
+      })}
+    </>
+  );
+}
+
+/** 올해 넘은 기록 묶음: 제목 줄, 줄 56 여섯 칸 카드, '더 보기' */
+function PassedBlock({ c, mt }: { c: Colors; mt: number }) {
+  return (
+    <>
+      <SectionHead c={c} w={158} aside={26} mt={mt} />
       <View style={[styles.card, { marginTop: 10, backgroundColor: c.surface }]}>
         {[0, 1, 2, 3, 4, 5].map((i) => (
           <View key={i} style={[styles.recordRow, ruleAbove(c, i === 0)]}>
@@ -453,7 +546,15 @@ function RecordsShape({ c }: { c: Colors }) {
       <View style={styles.moreRow}>
         <Bone c={c} w={72} h={13} onPage />
       </View>
-      <SectionHead c={c} w={158} aside={34} mt={28} />
+    </>
+  );
+}
+
+/** 다음에 넘을 기록 묶음: 제목 줄, 줄 68 네 칸 카드 */
+function NextBlock({ c, mt }: { c: Colors; mt: number }) {
+  return (
+    <>
+      <SectionHead c={c} w={158} aside={34} mt={mt} />
       <View style={[styles.card, { marginTop: 10, backgroundColor: c.surface }]}>
         {[0, 1, 2, 3].map((i) => (
           <View key={i} style={[styles.nextRow, ruleAbove(c, i === 0)]}>
@@ -474,12 +575,12 @@ function RecordsShape({ c }: { c: Colors }) {
 }
 
 /**
- * 내 선수(웹 /my): 제목 줄('내 선수' + 두 줄 설명, 오른쪽 '선수 고르기' 흰 알약)과 선수 카드(위 92 팀 색 무대, 이름·팀과
- * 별 자리, 소식 알약, 큰 숫자와 숫자 셋 상자). 선수를 고른 비시즌 화면이다: 0명이면 웹은 카드 대신 선수 고르기 목록과
- * '아직 내 선수가 없어요'를, 기간이 뜻 있는 때(시즌 중)는 머리 줄 아래 기간 알약(높이 40, 아래 16)을 더 그린다.
- * 앱은 고른 선수를 모르고(맨 위 주석) 웹 MySkeleton도 카드 세 장이라 같게 둔다
+ * 내 선수(웹 /my): 제목 줄('내 선수' + 두 줄 설명, 오른쪽 '선수 고르기' 흰 알약)과 웹이 알려 준 내 선수 수(count)만큼의 선수 카드
+ * (위 92 팀 색 무대, 이름·팀과 별 자리, 소식 알약, 큰 숫자와 숫자 셋 상자). 화면에 보이는 것보다 많이 그려 봐야 소용없어 세 장까지만 그린다.
+ * 0명이면 웹은 카드 대신 열린 선수 고르기 목록(안내 두 줄과 선수 여섯 줄)과 '아직 내 선수가 없어요' 카드를 그린다.
+ * 기간이 뜻 있는 때(시즌 중)는 머리 줄 아래 기간 알약(높이 40, 아래 16)이 더 있지만 앱은 시기를 몰라 그리지 않는다
  */
-function MyShape({ c }: { c: Colors }) {
+function MyShape({ c, count }: { c: Colors; count: number }) {
   return (
     <>
       {/* 웹 MyHeader처럼 제목 칸이 남는 폭을 쓰고(flex-1 min-w-0), 좁은 화면(320dp)에서는 설명 막대가 줄어든다 */}
@@ -491,7 +592,8 @@ function MyShape({ c }: { c: Colors }) {
         </View>
         <Bone c={c} w={105} h={32} r={16} white />
       </View>
-      {[0, 1, 2].map((i) => (
+      {count === 0 ? <MyPicker c={c} /> : null}
+      {Array.from({ length: Math.min(count, 3) }, (_, i) => (
         <BandCard key={i} c={c} band={92} mt={i === 0 ? 18 : 12}>
           <View style={styles.stageBody}>
             <View style={[styles.rowBetween, styles.alignTop]}>
@@ -512,6 +614,33 @@ function MyShape({ c }: { c: Colors }) {
           </View>
         </BandCard>
       ))}
+    </>
+  );
+}
+
+/** 내 선수 0명: 열린 선수 고르기 카드(높이 405.5: 안내 두 줄 46, 선수 줄 여섯 개 57.25)와 아래 안내 카드(158.1) */
+function MyPicker({ c }: { c: Colors }) {
+  return (
+    <>
+      <View style={[styles.card, styles.pickerCard, { backgroundColor: c.surface }]}>
+        <View style={styles.pickerNote}>
+          <Bone c={c} w="92%" h={12} />
+          <Bone c={c} w="40%" h={12} mt={8} />
+        </View>
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <View key={i} style={styles.pickerRow}>
+            <Bone c={c} w={36} h={36} r={18} />
+            <View>
+              <Bone c={c} w={64} h={18} />
+              <Bone c={c} w={120} h={13} mt={6} />
+            </View>
+          </View>
+        ))}
+      </View>
+      <View style={[styles.card, styles.emptyCard, { backgroundColor: c.surface }]}>
+        <Bone c={c} w={40} h={40} r={20} />
+        <Bone c={c} w={150} h={22} r={8} mt={16} />
+      </View>
     </>
   );
 }
@@ -691,6 +820,19 @@ const styles = StyleSheet.create({
   articleRow: { flexDirection: "row", gap: 12, paddingVertical: 12 },
   // '전체 기사 보기'·'더 보기' 줄
   moreRow: { height: 44, alignItems: "center", justifyContent: "center" },
+  // 시즌 중 홈: 제목 아래 '내 선수 n명' 줄(높이 20, 위 6), 층 묶음 머리 줄(20, 선수 카드는 왼쪽 24 들여 아래 6), 선수 카드(줄 사이 선 포함),
+  // '한국 선수 중 1위' 카드(칸 둘, 높이 119.6, 사이 10)
+  floorMine: { height: 20, marginTop: 6, paddingHorizontal: 4, alignItems: "flex-end", justifyContent: "center" },
+  floorHead: { height: 20, marginBottom: 6, marginLeft: 24, paddingHorizontal: 2, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  floorCard: { marginLeft: 24, overflow: "hidden" },
+  floorRow: { height: 70.2, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12 },
+  leaderRow: { flexDirection: "row", gap: 10 },
+  leaderCard: { flex: 1, height: 119.6, padding: 14 },
+  // 내 선수 0명: 선수 고르기 카드(위 12, 안쪽 8, 안내 칸 46)와 안내 카드(위 16, 높이 158.1)
+  pickerCard: { marginTop: 12, padding: 8 },
+  pickerNote: { height: 46, paddingHorizontal: 8, paddingTop: 4, justifyContent: "center" },
+  pickerRow: { height: 57.25, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 8 },
+  emptyCard: { marginTop: 16, height: 158.1, alignItems: "center", justifyContent: "center" },
   // 성적표 한 줄 요약('2027 개막 D-…' + '내 선수 n명')
   summaryLine: { height: 24, marginTop: 8, paddingHorizontal: 4 },
   reportCard: { marginTop: 12, paddingHorizontal: 16, paddingBottom: 4 },

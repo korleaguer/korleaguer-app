@@ -324,10 +324,11 @@ function TextLine({ c, h, w, bh, mt = 0 }: { c: Colors; h: number; w: DimensionV
  * 막대 줄(20), 오른쪽 작은 달마다 막대 자리 84×30. second면 사진만큼 들인 아래 줄(거론 구단·이번 겨울 기사, 24).
  * 휴대폰은 펼친 줄 없는 목록이다(누르면 아래 창이 열리고, PC는 오른쪽 칸이라 뼈대에서 따로 그리지 않는다). 위 12, 아래 12(second면 4+8)
  */
-function ReportRow({ c, first, lines, second = false }: { c: Colors; first: boolean; lines: number[]; second?: boolean }) {
+function ReportRow({ c, first, h, lines, second = false }: { c: Colors; first: boolean; h?: number; lines: number[]; second?: boolean }) {
+  // h: 줄 전체 높이(위 선 1 포함). 웹 뼈대와 같은 값(운영 375px 실측, 웹 이슈 #406)
   return (
-    <View style={ruleAbove(c, first)}>
-      <View style={[styles.reportRow, { paddingBottom: second ? 4 : 12 }]}>
+    <View style={[ruleAbove(c, first), h ? { height: h } : null]}>
+      <View style={[styles.reportRow, h ? styles.flex : null, { paddingBottom: second ? 4 : 12 }]}>
         <Bone c={c} w={44} h={44} r={22} />
         <View style={styles.flex}>
           <TextLine c={c} h={22} w={72} bh={16} />
@@ -414,13 +415,14 @@ function ReportBlock({ c, mt }: { c: Colors; mt: number }) {
         <Bone c={c} w={72} h={14} onPage />
       </View>
       <View style={[styles.card, styles.reportCard, { backgroundColor: c.surface }]}>
+        {/* 웹 뼈대(PageSkeleton HomeSkeleton)와 같다: 운영 375px 선수 여섯 명일 때 줄 106·127·125·125·106·127(기사 있는 줄 106·127, 없는 줄 125), 카드 720 */}
         <View>
-          <ReportRow c={c} first lines={[160]} second />
-          <ReportRow c={c} first={false} lines={[112]} second />
-          <ReportRow c={c} first={false} lines={[128, 96, 144]} />
-          <ReportRow c={c} first={false} lines={[112, 80, 160]} />
-          <ReportRow c={c} first={false} lines={[144]} second />
-          <ReportRow c={c} first={false} lines={[96, 160]} second />
+          <ReportRow c={c} first h={106} lines={[160]} second />
+          <ReportRow c={c} first={false} h={127} lines={[112, 144]} second />
+          <ReportRow c={c} first={false} h={125} lines={[128, 96, 144]} />
+          <ReportRow c={c} first={false} h={125} lines={[112, 80, 160]} />
+          <ReportRow c={c} first={false} h={106} lines={[144]} second />
+          <ReportRow c={c} first={false} h={127} lines={[96, 160]} second />
         </View>
       </View>
     </>

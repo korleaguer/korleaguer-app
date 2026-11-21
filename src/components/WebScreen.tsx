@@ -94,6 +94,51 @@ function shareLink(url: string): void {
   void Share.share(Platform.OS === "ios" ? { url } : { message: url }).catch(() => {});
 }
 
+/** 공유할 그림으로 받는 가장 큰 크기. 선수 카드는 1080×1350 PNG라 수백 KB다 */
+const MAX_SHARE_IMAGE_BYTES = 8 * 1024 * 1024;
+
+/** 그림을 받는 중인가(두 번 눌러 공유 창이 겹쳐 뜨지 않게) */
+let sharingImage = false;
+
+function readAsDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => (typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("no data")));
+    reader.onerror = () => reject(reader.error ?? new Error("read failed"));
+    reader.readAsDataURL(blob);
+  });
+}
+
+/**
+ * 그림과 링크를 함께 기기 공유 창으로 보낸다(아이폰만, features "share-image", 웹 선수 공유 창의 '그림 보내기').
+ * 앱이 그림을 받아 data: 주소로 넘기면 RN Share(iOS)가 그 내용을 파일로 공유 창에 붙이고, 링크는 글(message)로 함께 간다.
+ * 그림을 못 받으면(오프라인, 그림이 아닌 응답 등) 링크만 공유한다. 안드로이드 RN Share는 글만 보내므로 링크만.
+ */
+async function shareImage(imageUrl: string, url: string): Promise<void> {
+  if (Platform.OS !== "ios") {
+    shareLink(url);
+    return;
+  }
+  if (sharingImage) return;
+  sharingImage = true;
+  try {
+    let dataUrl: string;
+    try {
+      const res = await fetch(imageUrl);
+      if (!res.ok || !res.headers.get("content-type")?.startsWith("image/")) throw new Error("not an image");
+      const blob = await res.blob();
+      if (blob.size === 0 || blob.size > MAX_SHARE_IMAGE_BYTES) throw new Error("bad size");
+      dataUrl = await readAsDataUrl(blob);
+    } catch {
+      shareLink(url);
+      return;
+    }
+    await Share.share({ url: dataUrl, message: url }).catch(() => {});
+  } finally {
+    sharingImage = false;
+  }
+}
+
 /** 쌓는 화면마다 붙이는 번호(TabStack의 getId). 같은 선수 화면도 따로 쌓인다 */
 let nextScreenId = 1;
 
@@ -445,6 +490,7 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
                 else if (message?.type === "back") closeScreen();
                 else if (message?.type === "haptic") haptic(message.style);
                 else if (message?.type === "share") shareLink(message.url);
+                else if (message?.type === "share-image") void shareImage(message.imageUrl, message.url);
                 else if (message?.type === "modal") setModalOpen(message.open);
                 else if (message?.type === "fullscreen") setVideoFullscreen(message.active);
                 // 신호는 웹을 거쳐 오므로, 누르자마자 빠르게 아래로 끌면 새로고침 칸이 먼저 잡을 수 있다(README 알려진 한계)

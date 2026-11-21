@@ -46,12 +46,22 @@ const appVersion = Constants.expoConfig?.version ?? "0";
  * - "three-tabs": 아래 탭이 홈·선수·뉴스 3칸뿐이다. 웹은 /records·/my를 쌓인 화면으로 보고 '뒤로' 버튼을 보인다(#60~).
  * - "records-tab": 옛 값. 아래 탭 4번째가 '기록'(/records)이고 '내 선수'(/my)는 탭이 아니었다. #46~#59 빌드가 알리던 값이다
  *   (웹은 /my를 쌓인 화면으로 보고 '뒤로' 버튼을 보였다, korleaguer-web#267). 이 값도 three-tabs도 없는 앱(4번째 탭이 /my)에서는 /my가 탭 첫 화면이다.
+ * - "share-image": 웹이 보낸 {type:"share-image"}의 그림을 앱이 받아 기기 공유 창에 그림 + 링크로 붙인다(#64, korleaguer-web#390).
+ *   웹은 이 값이 있으면 선수 공유 창의 '그림 보내기'를 보인다. 아이폰만 알린다: 안드로이드의 RN Share는 글만 보내서
+ *   그림을 보내려면 새 패키지(파일 저장·공유)가 필요하다(사용자 결정 2026-11-21, 새 패키지 없이 아이폰만).
  */
-const APP_FEATURES = ["stack", "haptic", "share", "news-tab", "three-tabs"] as const;
+const APP_FEATURES: readonly string[] = [
+  "stack",
+  "haptic",
+  "share",
+  "news-tab",
+  "three-tabs",
+  ...(Platform.OS === "ios" ? ["share-image"] : []),
+];
 
 /**
  * 웹뷰가 보내는 User-Agent 끝에 붙는 이름. 웹 서버 기록에서 앱 접속과 앱 기능을 구분할 때 쓴다.
- * 예: "... Mobile/15E148 KORLeaguerApp/0.2.0 (ios; stack; haptic; share; news-tab; three-tabs)"
+ * 예: "... Mobile/15E148 KORLeaguerApp/0.2.0 (ios; stack; haptic; share; news-tab; three-tabs; share-image)"
  */
 export const APP_USER_AGENT = `KORLeaguerApp/${appVersion} (${[Platform.OS, ...APP_FEATURES].join("; ")})`;
 
@@ -269,6 +279,11 @@ export type WebMessage =
   /** 이 화면을 공유해 달라(웹 머리글의 공유 버튼, korleaguer-web ShareButton). url은 우리 사이트 주소만 */
   | { type: "share"; url: string; title: string }
   /**
+   * 이 그림을 링크와 함께 공유해 달라(선수 공유 창의 '그림 보내기', korleaguer-web PlayerShare). features에 "share-image"가 있는 앱(아이폰)에만 온다.
+   * imageUrl은 웹이 그린 카드 그림(PNG), url은 함께 보낼 페이지 주소. 둘 다 우리 사이트 주소만
+   */
+  | { type: "share-image"; imageUrl: string; url: string; title: string }
+  /**
    * 웹 안 창(화면을 덮는 모달: 경기 상세·거론 구단)이 열렸다·닫혔다(웹 useAppModal, 새 문서마다 appBootScript도 한 번) →
    * 열린 동안 그 화면 밀어 닫기를 끄고, 그 화면이 보이는 동안 아래 탭을 막는다. 안드로이드는 당겨서 새로고침도 끈다
    */
@@ -301,11 +316,12 @@ export function parseWebMessage(data: string): WebMessage | null {
   try {
     const message: unknown = JSON.parse(data);
     if (typeof message !== "object" || message === null) return null;
-    const { type, path, style, url, title, open, active } = message as {
+    const { type, path, style, url, imageUrl, title, open, active } = message as {
       type?: unknown;
       path?: unknown;
       style?: unknown;
       url?: unknown;
+      imageUrl?: unknown;
       title?: unknown;
       open?: unknown;
       active?: unknown;
@@ -324,6 +340,10 @@ export function parseWebMessage(data: string): WebMessage | null {
     // 다른 사이트 주소를 우리 앱 이름으로 공유하게 두지 않는다
     if (type === "share" && typeof url === "string" && isOwnSite(url)) {
       return { type, url, title: typeof title === "string" ? title.slice(0, 200) : "" };
+    }
+    // 그림도 우리 사이트 것만 받아 보낸다(다른 곳의 그림을 우리 앱 이름으로 퍼뜨리지 않게)
+    if (type === "share-image" && typeof url === "string" && isOwnSite(url) && typeof imageUrl === "string" && isOwnSite(imageUrl)) {
+      return { type, imageUrl, url, title: typeof title === "string" ? title.slice(0, 200) : "" };
     }
   } catch {
     // 웹이 다른 용도로 보낸 문자열은 무시한다

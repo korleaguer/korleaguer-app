@@ -15,7 +15,8 @@
       "bundleIdentifier": "com.korleaguer.app",
       "supportsTablet": false,
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSPhotoLibraryAddUsageDescription": "공유 창에서 고른 선수 카드 그림을 사진 보관함에 저장합니다."
       }
     },
     "android": {

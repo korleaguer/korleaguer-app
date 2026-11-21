@@ -296,7 +296,7 @@ function ruleAbove(c: Colors, first: boolean) {
   return first ? null : { borderTopWidth: 1, borderTopColor: c.line };
 }
 
-/** 기사 한 줄(웹 뉴스 목록·홈 관련 기사): 왼쪽 출처·시각과 제목 두 줄, 오른쪽 88×66 사진 */
+/** 기사 한 줄(웹 뉴스 목록): 왼쪽 출처·시각과 제목 두 줄, 오른쪽 88×66 사진 */
 function ArticleRow({ c, first }: { c: Colors; first: boolean }) {
   return (
     <View style={[styles.articleRow, ruleAbove(c, first)]}>
@@ -321,10 +321,10 @@ function TextLine({ c, h, w, bh, mt = 0 }: { c: Colors; h: number; w: DimensionV
 
 /**
  * 성적표 한 줄(웹 홈 SeasonReportList, 웹 PageSkeleton의 ReportRowSkeleton과 같은 높이): 44 사진, 이름 줄(22)과 둘째 줄부터 widths의
- * 막대 줄(20), 오른쪽 달마다 막대 자리 84×30. second면 사진만큼 들인 아래 줄(거론 구단·이번 겨울 기사, 24), open이면 막대 자리에 '접기'와
- * 아래 펼친 곳(ReportPanel, 아이폰 시뮬레이터 실측으로 웹 뼈대보다 촘촘하다). 위 12, 아래 12(second면 4+8)
+ * 막대 줄(20), 오른쪽 작은 달마다 막대 자리 84×30. second면 사진만큼 들인 아래 줄(거론 구단·이번 겨울 기사, 24).
+ * 휴대폰은 펼친 줄 없는 목록이다(누르면 아래 창이 열리고, PC는 오른쪽 칸이라 뼈대에서 따로 그리지 않는다). 위 12, 아래 12(second면 4+8)
  */
-function ReportRow({ c, first, lines, second = false, open = false }: { c: Colors; first: boolean; lines: number[]; second?: boolean; open?: boolean }) {
+function ReportRow({ c, first, lines, second = false }: { c: Colors; first: boolean; lines: number[]; second?: boolean }) {
   return (
     <View style={ruleAbove(c, first)}>
       <View style={[styles.reportRow, { paddingBottom: second ? 4 : 12 }]}>
@@ -335,67 +335,21 @@ function ReportRow({ c, first, lines, second = false, open = false }: { c: Color
             <TextLine key={i} c={c} h={20} w={w} bh={12} />
           ))}
         </View>
-        {open ? (
-          <View style={styles.reportFold}>
-            <Bone c={c} w={40} h={16} />
-          </View>
-        ) : (
-          <Bone c={c} w={84} h={30} />
-        )}
+        <Bone c={c} w={84} h={30} />
       </View>
       {second ? (
         <View style={styles.reportSecond}>
           <TextLine c={c} h={24} w="85%" bh={12} />
         </View>
       ) : null}
-      {open ? <ReportPanel c={c} /> : null}
-    </View>
-  );
-}
-
-/** 펼친 곳: 한 줄 흐름 → 달별 막대(범례·여섯 칸) → MLB 안 위치 세 줄 → 선 아래 별·링크(웹 ReportPanelSkeleton) */
-function ReportPanel({ c }: { c: Colors }) {
-  return (
-    <View>
-      <TextLine c={c} h={22} w={240} bh={16} />
-      <View style={[styles.rowBetween, { height: 16, marginTop: 12 }]}>
-        <Bone c={c} w={64} h={12} />
-        <Bone c={c} w={96} h={12} />
-      </View>
-      <View style={styles.panelBars}>
-        {[24, 22, 28, 16, 20, 10].map((h, i) => (
-          <View key={i} style={styles.panelBarCol}>
-            <Bone c={c} w={24} h={12} />
-            <View style={{ width: "100%", height: h, borderTopLeftRadius: 5, borderTopRightRadius: 5, backgroundColor: c.surface2 }} />
-            <Bone c={c} w={20} h={10} />
-          </View>
-        ))}
-      </View>
-      <TextLine c={c} h={16} w={192} bh={12} mt={4} />
-      <View style={{ marginTop: 6 }}>
-        <TextLine c={c} h={20} w={112} bh={12} />
-        {[0, 1, 2].map((i) => (
-          <View key={i} style={styles.panelRow}>
-            <Bone c={c} w={32} h={12} />
-            <View style={styles.flex}>
-              <Bone c={c} w="100%" h={8} />
-            </View>
-            <Bone c={c} w={48} h={12} />
-          </View>
-        ))}
-      </View>
-      <View style={[styles.rowBetween, { height: 43, marginTop: 16, paddingTop: 4, borderTopWidth: 1, borderTopColor: c.line }]}>
-        <Bone c={c} w={24} h={24} r={12} />
-        <Bone c={c} w={80} h={14} />
-      </View>
     </View>
   );
 }
 
 /**
  * 홈(웹 /). 맨 위 묶음은 웹이 알려 준 모양(top)을 따른다(lib/shape.ts):
- * - posting: 'MLB 도전' 묶음(제목 줄, '포스팅 n명' 흰 알약, 팀 색 띠와 76 사진이 있는 카드: 이름 줄, D-day와 마감 시각, 거론 구단
- *   알약, 관련 기사 두 줄, '전체 기사 보기') 아래에 성적표. 포스팅 협상 마감 60일 뒤까지만 있다(api PostingFinder)
+ * - posting: 'MLB 도전' 묶음(제목 줄, 줄인 카드 한 장: 선수 한 줄과 선 밑 '포스팅 소식' 줄. 웹 #384) 아래에 성적표.
+ *   포스팅 협상 마감 60일 뒤까지만 있다(api PostingFinder)
  * - report: 그 뒤 비시즌(포스팅 선수 없음). 성적표('시즌 성적표' 제목 줄, 한 줄 요약, 카드 한 장 안 선수 줄 목록)가 맨 위
  * - season: 시즌 중. '지금 어디서 뛰나' 층(제목, '내 선수 n명' 줄, 층 묶음마다 머리 줄과 선수 카드)과 '한국 선수 중 1위' 카드 넷
  * 웹 HomeSkeleton(Suspense 뼈대)은 시기를 모르고 posting 모양으로 고정이라, 저장값이 없거나 posting일 때 두 뼈대가 이어 보인다
@@ -416,54 +370,36 @@ function HomeShape({ c, top }: { c: Colors; top: HomeTop }) {
   }
 }
 
-/** 홈 맨 위 MLB 도전 묶음 */
+/**
+ * 홈 맨 위 MLB 도전 묶음(웹 MlbChallengeCompact, 선수 한 명·협상 중): 제목 줄 아래 줄인 흰 카드 한 장(위 10).
+ * 선수 한 줄(69: 44 사진, 이름 줄과 구단·포지션 줄, 오른쪽 남은 날과 마감일) → 선 밑 '포스팅 소식' 줄(63: 제목과 흐린 한 줄, 오른쪽 '보기 ›').
+ * 375px에서 카드 132. 거론 구단·기사·자세한 내용은 카드를 누르면 뜨는 아래 창 안이라 뼈대에 없다.
+ * 포스팅 선수가 여러 명이면 선수 한 줄(69)씩 늘고, 0명이면 이 묶음이 없다(top이 report)
+ */
 function PostingBlock({ c }: { c: Colors }) {
   return (
     <>
       <SectionHead c={c} w={150} aside={120} />
-      <View style={styles.inset}>
-        <Bone c={c} w={76} h={24} r={12} mt={8} white />
-      </View>
-      <BandCard c={c} band={72} mt={8}>
-        <View style={styles.challengeBody}>
-          <View style={styles.challengeHead}>
-            <View style={[styles.challengeAvatar, { backgroundColor: c.surface2, borderColor: c.surface }]} />
-            <View style={styles.challengeName}>
-              <Bone c={c} w={72} h={22} r={8} />
-              <Bone c={c} w={150} h={13} mt={12} />
-            </View>
+      <View style={[styles.card, styles.postingCard, { backgroundColor: c.surface }]}>
+        <View style={styles.postingRow}>
+          <Bone c={c} w={44} h={44} r={22} />
+          <View style={styles.flex}>
+            <Bone c={c} w={128} h={20} />
+            <Bone c={c} w={112} h={14} mt={8} />
           </View>
-          {/* 좁은 화면(320dp)에서는 오른쪽 마감 시각 칸이 줄어든다(웹 gap-3) */}
-          <View style={[styles.rowBetween, styles.alignEnd, { marginTop: 16, gap: 12 }]}>
-            <View>
-              <Bone c={c} w={72} h={12} mt={2} />
-              <Bone c={c} w={104} h={40} r={8} mt={8} />
-            </View>
-            <View style={[styles.alignEnd, styles.shrink]}>
-              <Bone c={c} w={132} h={16} />
-              <Bone c={c} w={170} h={12} mt={8} />
-            </View>
-          </View>
-          <View style={[styles.rowBetween, { height: 20, marginTop: 20 }]}>
-            <Bone c={c} w={110} h={13} />
-            <Bone c={c} w={80} h={12} />
-          </View>
-          <View style={styles.teamPills}>
-            {[120, 128, 131].map((w, i) => (
-              <Bone key={i} c={c} w={w} h={32} r={16} />
-            ))}
-          </View>
-          <View style={[styles.rowBetween, styles.relatedHead, ruleAbove(c, false)]}>
-            <Bone c={c} w={48} h={13} />
-            <Bone c={c} w={170} h={12} />
-          </View>
-          <ArticleRow c={c} first />
-          <ArticleRow c={c} first={false} />
-          <View style={[styles.moreRow, ruleAbove(c, false)]}>
-            <Bone c={c} w={96} h={13} />
+          <View style={styles.alignEnd}>
+            <Bone c={c} w={56} h={20} />
+            <Bone c={c} w={64} h={12} mt={6} />
           </View>
         </View>
-      </BandCard>
+        <View style={[styles.postingRow, ruleAbove(c, false)]}>
+          <View style={styles.flex}>
+            <Bone c={c} w={80} h={16} />
+            <Bone c={c} w={192} h={14} mt={8} />
+          </View>
+          <Bone c={c} w={40} h={16} />
+        </View>
+      </View>
     </>
   );
 }
@@ -478,11 +414,8 @@ function ReportBlock({ c, mt }: { c: Colors; mt: number }) {
         <Bone c={c} w={72} h={14} onPage />
       </View>
       <View style={[styles.card, styles.reportCard, { backgroundColor: c.surface }]}>
-        <View style={{ height: 28, paddingTop: 8, justifyContent: "center" }}>
-          <Bone c={c} w={256} h={12} />
-        </View>
         <View>
-          <ReportRow c={c} first lines={[160]} second open />
+          <ReportRow c={c} first lines={[160]} second />
           <ReportRow c={c} first={false} lines={[112]} second />
           <ReportRow c={c} first={false} lines={[128, 96, 144]} />
           <ReportRow c={c} first={false} lines={[112, 80, 160]} />
@@ -785,9 +718,9 @@ function ArticleShape({ c }: { c: Colors }) {
 
 /**
  * 선수 탭(웹 /players, 이동 연표). 운영 휴대폰(375px) 화면에서 잰 자리·높이: 제목(30), 위 16에 흐린 한 줄(19: '2026 · 어디서 뛰었나'),
- * 위 12에 범례 한 줄(16), 위 12에 흰 카드. 카드 안은 '줄을 누르면 자세히 보여요'(위 10, 줄 16, 아래 2), 위 4에 달 눈금 줄(16),
- * 그 아래 선수 줄 여섯 개(높이 96, 줄 사이 선 1: 위아래 12, 사진 28과 이름·팀 줄, 위 6에 달 띠 칸 18(띠는 12), 위 4에 사실 줄 16).
- * 웹 뼈대(PageSkeleton의 PlayersSkeleton)는 이 화면과 자리가 조금 달라(알약 둘, 안내 줄, 줄마다 사실 줄 둘) 웹이 뜬 화면 쪽을 따랐다
+ * 위 12에 범례 한 줄(16), 위 12에 흰 카드. 카드 안은 위 12에 달 눈금 줄(16), 그 아래 선수 줄 여섯 개(높이 96, 줄 사이 선 1:
+ * 위아래 12, 사진 28과 이름·팀 줄, 위 6에 달 띠 칸 18(띠는 12), 위 4에 사실 줄 16). 예전 카드 맨 위 안내 글('줄을 누르면 자세히
+ * 보여요')은 웹 #329에서 줄 끝 › 표시로 바뀌어 없다(› 자리는 뼈대에 그리지 않는다). 웹 뼈대(PageSkeleton의 PlayersSkeleton, 웹 #346)도 같은 모양이다
  */
 function PlayersShape({ c }: { c: Colors }) {
   return (
@@ -804,11 +737,8 @@ function PlayersShape({ c }: { c: Colors }) {
         ))}
       </View>
       <View style={[styles.card, styles.playersCard, { marginTop: 12, backgroundColor: c.surface }]}>
-        <View style={{ height: 16, marginTop: 10, marginBottom: 2, justifyContent: "center" }}>
-          <Bone c={c} w={170} h={12} />
-        </View>
         {/* 달 눈금: 3월~11월 아홉 칸. 웹은 달 위치(카드 폭 대비)에 글자를 놓는다 */}
-        <View style={{ height: 16, marginTop: 4 }}>
+        <View style={{ height: 16, marginTop: 12 }}>
           {MONTH_TICKS.map((x) => (
             <View key={x} style={{ position: "absolute", left: `${x}%`, top: 3 }}>
               <Bone c={c} w={10} h={10} />
@@ -933,15 +863,9 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
     justifyContent: "space-between",
   },
-  // 홈 MLB 도전 카드: 팀 색 띠(72) 위로 76 사진이 반쯤 올라오고, 이름 줄은 사진 오른쪽 아래
-  challengeBody: { paddingHorizontal: 16, paddingBottom: 16 },
-  challengeHead: { flexDirection: "row", marginTop: -36 },
-  challengeAvatar: { width: 76, height: 76, borderRadius: 38, borderWidth: 4 },
-  challengeName: { marginLeft: 12, marginTop: 48 },
-  // 거론 구단 알약(높이 32): 휴대폰에서 두 줄로 접힌다
-  teamPills: { flexDirection: "row", flexWrap: "wrap", columnGap: 6, rowGap: 12, marginTop: 8 },
-  // '관련 기사' 줄: 위 선 다음 13
-  relatedHead: { height: 33, paddingTop: 13, marginTop: 16 },
+  // 홈 MLB 도전 줄인 카드(웹 MlbChallengeCompact): 위 10, 좌우 16. 줄마다 위아래 12, 사진 44, 칸 사이 12(선수 줄 69, 포스팅 소식 줄 63)
+  postingCard: { marginTop: 10, paddingHorizontal: 16 },
+  postingRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12 },
   // 기사 줄: 위아래 12, 사진 88×66(모서리 12)
   articleRow: { flexDirection: "row", gap: 12, paddingVertical: 12 },
   // '전체 기사 보기'·'더 보기' 줄
@@ -962,13 +886,9 @@ const styles = StyleSheet.create({
   // 성적표 한 줄 요약('2027 개막 D-…' + '내 선수 n명')
   summaryLine: { height: 24, marginTop: 8, paddingHorizontal: 4 },
   // 성적표 카드: 한 장 안 줄 목록(375px에서 성적표 섹션 1,110, 카드 1,040: 웹 PageSkeleton HomeSkeleton과 같다)
-  reportCard: { marginTop: 12, paddingHorizontal: 16, paddingBottom: 4 },
+  reportCard: { marginTop: 12, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 4 },
   reportRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingTop: 12 },
-  reportFold: { width: 84, alignSelf: "flex-start", alignItems: "flex-end" },
   reportSecond: { paddingBottom: 8, paddingLeft: 56 },
-  panelBars: { height: 86, marginTop: 6, flexDirection: "row", alignItems: "flex-end" },
-  panelBarCol: { flex: 1, alignItems: "center", gap: 6, paddingHorizontal: 9 },
-  panelRow: { height: 22, marginTop: 8, flexDirection: "row", alignItems: "center", gap: 12 },
   // 옆으로 미는 알약 줄: 몸통 오른쪽 여백까지 넓혀 화면 끝에서 잘리게
   pillRow: { flexDirection: "row", marginRight: -BODY_PAD_X, overflow: "hidden" },
   // 선수 알약: 왼쪽에 24 사진 자리

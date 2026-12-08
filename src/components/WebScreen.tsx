@@ -25,6 +25,7 @@ import LoadingSkeleton, { skeletonKindOf } from "@/components/LoadingSkeleton";
 import OfflineNotice from "@/components/OfflineNotice";
 import { focusLater } from "@/lib/a11y";
 import { haptic } from "@/lib/haptics";
+import { appLoginUrl, signIn } from "@/lib/login";
 import { isModalLocked, setModalLock } from "@/lib/modalLock";
 import { setVideoFullscreen } from "@/lib/orientation";
 import {
@@ -407,16 +408,35 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
     else router.replace(TABS[tab].root);
   }, [navigation, tab]);
 
+  // 웹뷰가 지금 보고 있는 우리 사이트 경로. 로그인을 마치면 이 화면으로 돌아온다
+  const currentPath = useRef(wantedPath);
+
+  /**
+   * 웹의 로그인 버튼(카카오·구글 로그인 시작 주소로 이동)을 눌렀다. 웹뷰에서는 막고 시스템 로그인 창으로 연다(lib/login.ts).
+   * 로그인을 마치면 이 웹뷰를 웹 /auth/complete로 보내 로그인 쿠키를 받는다. 앱의 웹뷰들은 쿠키를 함께 쓰므로 다른 탭은
+   * 다시 보일 때(focus) 웹이 로그인 상태로 다시 그린다. 창을 닫거나 실패하면 웹은 그대로 둔다
+   */
+  const startLogin = useCallback((loginUrl: string) => {
+    void signIn(loginUrl, currentPath.current).then((completeUrl) => {
+      if (completeUrl !== null) webview.current?.injectJavaScript(`window.location.assign(${JSON.stringify(completeUrl)});true;`);
+    });
+  }, []);
+
   const shouldStartLoad = useCallback(
     (request: ShouldStartLoadRequest) => {
       const { url } = request;
+      const loginUrl = request.isTopFrame === false ? null : appLoginUrl(url);
+      if (loginUrl !== null) {
+        startLogin(loginUrl);
+        return false;
+      }
       if (isOwnSite(url) || INTERNAL_SCHEMES.test(url)) return true;
       // 웹 안의 작은 틀(iframe)이 불러오는 주소는 막지 않는다
       if (request.isTopFrame === false) return true;
       openOutside(url, colors.accent);
       return false;
     },
-    [colors.accent],
+    [colors.accent, startLogin],
   );
 
   return (
@@ -462,6 +482,10 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
               }}
               onNavigationStateChange={(state) => {
                 canGoBack.current = state.canGoBack;
+                if (isOwnSite(state.url)) {
+                  const { pathname, search, hash } = new URL(state.url);
+                  currentPath.current = pathname + search + hash;
+                }
               }}
               onMessage={({ nativeEvent }) => {
                 const message = parseWebMessage(nativeEvent.data);

@@ -1,4 +1,4 @@
-// 앱의 뼈대: 아래 네이티브 탭 3개(홈·선수·뉴스). 탭마다 화면 쌓기(TabStack)가 있고, 화면 하나하나는 웹(WebScreen)이다.
+// 앱의 뼈대: 아래 네이티브 탭 4개(홈·선수·뉴스·영상). 탭마다 화면 쌓기(TabStack)가 있고, 화면 하나하나는 웹(WebScreen)이다.
 import { DarkTheme, DefaultTheme, ThemeProvider } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
 import { StatusBar } from "expo-status-bar";
@@ -18,6 +18,10 @@ const TAB_ICONS = {
   home: { default: require("../../assets/tab-icons/home_4_line.png"), selected: require("../../assets/tab-icons/home_4_fill.png") },
   players: { default: require("../../assets/tab-icons/group_line.png"), selected: require("../../assets/tab-icons/group_fill.png") },
   news: { default: require("../../assets/tab-icons/news_line.png"), selected: require("../../assets/tab-icons/news_fill.png") },
+  videos: {
+    default: require("../../assets/tab-icons/play_circle_line.png"),
+    selected: require("../../assets/tab-icons/play_circle_fill.png"),
+  },
 };
 
 export default function RootLayout() {
@@ -70,6 +74,11 @@ export default function RootLayout() {
         <NativeTabs.Trigger name="(news)" {...lock}>
           <NativeTabs.Trigger.Label>뉴스</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon src={TAB_ICONS.news} renderingMode="template" />
+        </NativeTabs.Trigger>
+        {/* 네 번째 칸: 선수 하이라이트를 세로로 넘겨 보는 웹 /videos(사용자 2026-12-08 '메뉴 4칸' 결정) */}
+        <NativeTabs.Trigger name="(videos)" {...lock}>
+          <NativeTabs.Trigger.Label>영상</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Icon src={TAB_ICONS.videos} renderingMode="template" />
         </NativeTabs.Trigger>
       </NativeTabs>
     </ThemeProvider>

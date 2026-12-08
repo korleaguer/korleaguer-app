@@ -43,7 +43,9 @@ const appVersion = Constants.expoConfig?.version ?? "0";
  * - "stack": 하위 화면(선수 페이지 등)을 네이티브 화면으로 쌓는다. 웹의 '뒤로' 버튼은 앱에 {type:"back"}을 보낸다.
  * - "news-tab": 아래 탭에 '뉴스'(/news)가 있다. 웹은 /news를 탭 첫 화면으로 보고('뒤로' 없음), 앱이 보내는
  *   {type:"navigate"}로 그 탭의 주소를 바꾼다(korleaguer-web#206).
- * - "three-tabs": 아래 탭이 홈·선수·뉴스 3칸뿐이다. 웹은 /records·/my를 쌓인 화면으로 보고 '뒤로' 버튼을 보인다(#60~).
+ * - "three-tabs": 아래 탭에 기록·내 선수가 없다. 웹은 /records·/my를 쌓인 화면으로 보고 '뒤로' 버튼을 보인다(#60~).
+ *   이름은 홈·선수·뉴스 3칸이던 때 붙였다. 영상 칸을 더한 4칸 앱도 /records·/my는 탭이 아니라서 그대로 알린다.
+ * - "videos-tab": 아래 탭에 '영상'(/videos)이 있다(#74, korleaguer-web#479). 웹은 /videos를 탭 첫 화면으로 보고 '뒤로'를 두지 않는다.
  * - "records-tab": 옛 값. 아래 탭 4번째가 '기록'(/records)이고 '내 선수'(/my)는 탭이 아니었다. #46~#59 빌드가 알리던 값이다
  *   (웹은 /my를 쌓인 화면으로 보고 '뒤로' 버튼을 보였다, korleaguer-web#267). 이 값도 three-tabs도 없는 앱(4번째 탭이 /my)에서는 /my가 탭 첫 화면이다.
  * - "share-image": 웹이 보낸 {type:"share-image"}의 그림을 앱이 받아 기기 공유 창에 그림 + 링크로 붙인다(#64, korleaguer-web#390).
@@ -56,12 +58,13 @@ const APP_FEATURES: readonly string[] = [
   "share",
   "news-tab",
   "three-tabs",
+  "videos-tab",
   ...(Platform.OS === "ios" ? ["share-image"] : []),
 ];
 
 /**
  * 웹뷰가 보내는 User-Agent 끝에 붙는 이름. 웹 서버 기록에서 앱 접속과 앱 기능을 구분할 때 쓴다.
- * 예: "... Mobile/15E148 KORLeaguerApp/0.2.0 (ios; stack; haptic; share; news-tab; three-tabs; share-image)"
+ * 예: "... Mobile/15E148 KORLeaguerApp/0.2.0 (ios; stack; haptic; share; news-tab; three-tabs; videos-tab; share-image)"
  */
 export const APP_USER_AGENT = `KORLeaguerApp/${appVersion} (${[Platform.OS, ...APP_FEATURES].join("; ")})`;
 

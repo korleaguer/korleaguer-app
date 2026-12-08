@@ -35,8 +35,8 @@ import type { Colors } from "@/lib/theme";
 // 그림 파일은 require로 불러온다(이미지 타입 선언 파일 expo-env.d.ts는 저장소에 없어서 import는 타입 검사가 못 찾는다)
 const LOGO_MARK = require("../../assets/images/logo-mark.png");
 
-/** 뼈대 모양: 홈, 뉴스 탭, 기록 탭, 내 선수, 선수 탭(이동 연표), 선수 화면, 기사 화면, 그 밖(선수 카드 목록) */
-export type SkeletonKind = "home" | "news" | "records" | "my" | "players" | "player" | "article" | "list";
+/** 뼈대 모양: 홈, 뉴스 탭, 영상 탭, 기록 탭, 내 선수, 선수 탭(이동 연표), 선수 화면, 기사 화면, 그 밖(선수 카드 목록) */
+export type SkeletonKind = "home" | "news" | "videos" | "records" | "my" | "players" | "player" | "article" | "list";
 
 /** 웹 경로("/players/1?x=1")로 뼈대 모양을 고른다 */
 export function skeletonKindOf(path: string): SkeletonKind {
@@ -47,6 +47,8 @@ export function skeletonKindOf(path: string): SkeletonKind {
       return "home";
     case "/news":
       return "news";
+    case "/videos":
+      return "videos";
     case "/records":
       return "records";
     case "/my":
@@ -192,7 +194,8 @@ export default function LoadingSkeleton({ kind, colors, done, top, onBack, anima
         accessible
         accessibilityRole="progressbar"
         accessibilityLabel="불러오는 중"
-        style={[styles.body, { opacity: pulse }]}
+        // 영상 탭의 어두운 면은 깜빡이면 뒤 밝은 바탕이 비쳐 회색으로 번쩍이므로 가만히 둔다
+        style={[styles.body, { opacity: kind === "videos" ? 1 : pulse }]}
       >
         {shapeOf(kind, colors, shape)}
       </Animated.View>
@@ -229,6 +232,8 @@ function shapeOf(kind: SkeletonKind, c: Colors, shape: SkeletonShape): ReactElem
       return <HomeShape c={c} top={shape.home} />;
     case "news":
       return <NewsShape c={c} />;
+    case "videos":
+      return <VideosShape />;
     case "records":
       return <RecordsShape c={c} order={shape.records} />;
     case "my":
@@ -485,6 +490,14 @@ function SeasonBlock({ c }: { c: Colors }) {
  * 뉴스 탭(웹 /news): 제목, 선수 알약 줄('전체' + 사진 있는 알약), 검색·자주 나온 말 알약 줄, 날짜 이름표와 기사 줄 카드.
  * 두 알약 줄은 웹처럼 화면 오른쪽 끝까지 이어지다 잘린다(옆으로 미는 줄)
  */
+/**
+ * 영상 탭(웹 /videos): 머리글 아래를 모두 어두운 영상 화면이 채운다(웹 VideoFeed의 bg-neutral-950, 테마와 상관없이 같은 색).
+ * 회색 상자를 두면 밝은 회색이 번쩍인 뒤 검게 바뀌어서, 같은 어두운 면만 깐다. 몸통 여백(좌우 12·위 16)을 거슬러 화면 끝까지 덮는다
+ */
+function VideosShape() {
+  return <View style={styles.videos} />;
+}
+
 function NewsShape({ c }: { c: Colors }) {
   return (
     <>
@@ -828,6 +841,8 @@ const styles = StyleSheet.create({
   logoText: { fontWeight: "800" },
   // 웹 main: 좌우 12, 위 16
   body: { paddingHorizontal: BODY_PAD_X, paddingTop: 16 },
+  // 영상 탭: 몸통 여백을 거슬러 머리글 아래 끝까지(높이는 화면보다 넉넉히, 넘친 곳은 화면이 자른다). 웹 neutral-950
+  videos: { marginHorizontal: -BODY_PAD_X, marginTop: -16, height: 4000, backgroundColor: "#0a0a0a" },
   // 늦은 불러오기 안내 카드: 몸통과 같은 좌우 12·위 16, 안은 웹 StateNotice처럼 가운데 정렬
   slow: { marginHorizontal: BODY_PAD_X, marginTop: 16, paddingHorizontal: 20, paddingVertical: 20, alignItems: "center" },
   // 웹 text-heading: 17px, 굵기 800, 줄 1.3, 자간 -0.02em(오류 안내 제목과 같다)

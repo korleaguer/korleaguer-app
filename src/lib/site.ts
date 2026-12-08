@@ -51,6 +51,8 @@ const appVersion = Constants.expoConfig?.version ?? "0";
  * - "share-image": 웹이 보낸 {type:"share-image"}의 그림을 앱이 받아 기기 공유 창에 그림 + 링크로 붙인다(#64, korleaguer-web#390).
  *   웹은 이 값이 있으면 선수 공유 창의 '그림 보내기'를 보인다. 아이폰만 알린다: 안드로이드의 RN Share는 글만 보내서
  *   그림을 보내려면 새 패키지(파일 저장·공유)가 필요하다(사용자 결정 2026-11-21, 새 패키지 없이 아이폰만).
+ * - "login": 웹의 로그인 시작 주소를 가로채 시스템 로그인 창으로 연다(#77·#79, src/lib/login.ts). 웹은 이 값이 있어야 머리글
+ *   사람 원(로그인·계정)을 보인다(korleaguer-web#504). 구글은 웹뷰 안 로그인을 막아서, 이 값이 없는 앱에서는 원을 숨긴다.
  */
 const APP_FEATURES: readonly string[] = [
   "stack",
@@ -59,6 +61,7 @@ const APP_FEATURES: readonly string[] = [
   "news-tab",
   "three-tabs",
   "videos-tab",
+  "login",
   ...(Platform.OS === "ios" ? ["share-image"] : []),
 ];
 

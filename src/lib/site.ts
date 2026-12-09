@@ -154,34 +154,61 @@ export function appBootScript(fontScale: number): string {
     // 누른 곳부터 위로 올라가며 아래로 내려가 있는(scrollTop > 0) 세로 스크롤 칸이 있는가. 영상 화면(/videos)은 문서가 아니라 안쪽 칸이
     // 스크롤해서 문서 스크롤은 늘 0이고, 앱은 늘 '맨 위'로 알아 앞 영상으로 내리는 손짓을 새로고침이 가로챘다(#88).
     // 그 칸이 맨 위(첫 영상)면 두어서, 거기서 아래로 당기면 지금처럼 새로고침된다
+    var scrollsVertically = function (node) {
+      return /(auto|scroll|overlay)/.test(getComputedStyle(node).overflowY);
+    };
     var insideScrolledArea = function (event) {
       var path = event.composedPath ? event.composedPath() : [event.target];
       for (var i = 0; i < path.length; i++) {
         var node = path[i];
         if (!node || node.nodeType !== 1 || !(node.scrollTop > 0)) continue;
-        if (/(auto|scroll|overlay)/.test(getComputedStyle(node).overflowY)) return true;
+        if (scrollsVertically(node)) return true;
       }
       return false;
     };
+    // 누르는 순간 보낸 신호는 앱에 늦게 닿아, 누르자마자 빠르게 내리는 손짓(영상 넘기기)은 그 전에 새로고침이 잡을 수 있다.
+    // 그래서 안쪽 칸이 내려가 있는 동안은 누르기 전부터 꺼 둔다. 그 칸이 맨 위로 돌아오거나 문서에서 빠지면 푼다
+    var scrolledArea = null;
+    // 손잡이를 누르고 있는가
+    var owns = false;
     // 안쪽 칸 때문에 끈 것인가. 그 칸이 스크롤을 시작하면 브라우저가 누름을 놓았다고(pointercancel) 알리는데 손가락은 아직 화면에 있다.
     // 그때 다시 켜면 손짓 중간에 새로고침이 잡힐 수 있어서, 이때는 손가락을 다 뗄 때(touchend·touchcancel)까지 꺼 둔다
     var heldByScroll = false;
+    var update = function () {
+      var scrolled = !!scrolledArea && scrolledArea.isConnected && scrolledArea.scrollTop > 0;
+      if (!scrolled) scrolledArea = null;
+      setDragging(owns || heldByScroll || scrolled);
+    };
+    window.addEventListener("scroll", function (event) {
+      var node = event.target;
+      if (!node || node.nodeType !== 1) return;
+      if (node !== scrolledArea) {
+        if (!(node.scrollTop > 0) || !scrollsVertically(node)) return;
+        scrolledArea = node;
+      }
+      update();
+    }, { capture: true, passive: true });
     window.addEventListener("pointerdown", function (event) {
       if (!event.isPrimary) return;
-      var owns = ownsVerticalDrag(event);
+      owns = ownsVerticalDrag(event);
       heldByScroll = !owns && insideScrolledArea(event);
-      setDragging(owns || heldByScroll);
+      update();
     }, true);
     window.addEventListener("pointerup", function (event) {
-      if (event.isPrimary) setDragging(false);
+      if (!event.isPrimary) return;
+      owns = false;
+      heldByScroll = false;
+      update();
     }, true);
     window.addEventListener("pointercancel", function (event) {
-      if (event.isPrimary && !heldByScroll) setDragging(false);
+      if (!event.isPrimary) return;
+      owns = false;
+      if (!heldByScroll) update();
     }, true);
     var releaseTouch = function (event) {
       if (!heldByScroll || event.touches.length > 0) return;
       heldByScroll = false;
-      setDragging(false);
+      update();
     };
     window.addEventListener("touchend", releaseTouch, { capture: true, passive: true });
     window.addEventListener("touchcancel", releaseTouch, { capture: true, passive: true });

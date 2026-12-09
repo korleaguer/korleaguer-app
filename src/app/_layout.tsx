@@ -74,6 +74,9 @@ export default function RootLayout() {
         indicatorColor={colors.accentSoft}
         iconColor={{ default: colors.muted, selected: colors.accentInk }}
         labelStyle={{ default: { color: colors.muted }, selected: { color: colors.accentInk, fontWeight: "600" } }}
+        // 안드로이드 탭 막대(Material 3)는 칸이 넷 이상이면 기본값으로 고른 칸 이름만 보인다. 아이폰처럼 네 칸 모두 이름을 둔다(#104).
+        // 안드로이드에서만 쓰는 값이라 아이폰은 그대로다
+        labelVisibilityMode="labeled"
       >
         <NativeTabs.Trigger name="(home)" {...lock} unstable_nativeProps={ALWAYS_TOUCHABLE}>
           <NativeTabs.Trigger.Label>홈</NativeTabs.Trigger.Label>

@@ -93,6 +93,7 @@ const APP_EVENT = "korleaguer:app";
  *   안드로이드는 웹이 보내기 전부터 문서의 dialog[open]을 지켜보며 열고 닫힐 때도 보낸다(웹이 보내는 것과 같은 모양이다).
  * - 안드로이드: 웹이 세로 끌기를 직접 받는 곳(계산된 touch-action에 pan-y가 없는 요소와 그 안: 내 선수 '화면 순서' 손잡이 등)을
  *   누르면 {type:"drag", active:true}를, 손가락을 떼면(pointerup·pointercancel) false를 보낸다. 누르는 동안 앱이 당겨서 새로고침을 끈다.
+ *   아래로 내려가 있는 세로 스크롤 칸(영상 화면의 넘기는 칸 등) 안을 눌러도 보낸다. 이때는 손가락을 다 뗄 때(touchend·touchcancel) false다.
  * - 영상이 전체 화면에 들어가거나 나올 때 {type:"fullscreen", active}를 보낸다. 앱이 이 동안만 가로 화면을 허용한다(#57).
  *   표준(fullscreenchange)과 아이폰 영상 플레이어(webkitbeginfullscreen·webkitendfullscreen)를 모두 듣는다. 웹 수정은 필요 없다.
  * 마지막 `true;`는 react-native-webview가 요구하는 값(없으면 iOS에서 경고).
@@ -128,8 +129,9 @@ export function appBootScript(fontScale: number): string {
     window.ReactNativeWebView.postMessage(JSON.stringify({ type: "open", path: url.pathname + url.search + url.hash }));
   }, true);
   // 안드로이드 웹뷰는 웹이 손짓을 직접 받는지 부모 뷰에 알리지 않는다. 그래서 페이지 맨 위에서 끌어 옮기는 손잡이를
-  // 아래로 끌면 앱의 당겨서 새로고침 칸이 가로채 웹의 끌기가 끊기고 페이지가 새로고침된다.
-  // 웹이 세로 끌기를 직접 받는 곳을 누르면 앱에 알려 그동안 새로고침을 끄게 한다. 손가락을 떼거나 웹이 손짓을 놓치면 다시 켠다
+  // 아래로 끌면 앱의 당겨서 새로고침 칸이 가로채 웹의 끌기가 끊기고 페이지가 새로고침된다. 문서는 맨 위인데 안쪽 칸이 내려가 있을 때
+  // (영상 화면의 넘기는 칸) 앞으로 내리는 손짓도 그렇다.
+  // 이런 곳을 누르면 앱에 알려 그동안 새로고침을 끄게 한다. 손가락을 떼거나 웹이 손짓을 놓치면 다시 켠다
   if (platform === "android") {
     var dragging = false;
     var setDragging = function (active) {
@@ -149,14 +151,40 @@ export function appBootScript(fontScale: number): string {
       }
       return false;
     };
-    window.addEventListener("pointerdown", function (event) {
-      if (event.isPrimary) setDragging(ownsVerticalDrag(event));
-    }, true);
-    var release = function (event) {
-      if (event.isPrimary) setDragging(false);
+    // 누른 곳부터 위로 올라가며 아래로 내려가 있는(scrollTop > 0) 세로 스크롤 칸이 있는가. 영상 화면(/videos)은 문서가 아니라 안쪽 칸이
+    // 스크롤해서 문서 스크롤은 늘 0이고, 앱은 늘 '맨 위'로 알아 앞 영상으로 내리는 손짓을 새로고침이 가로챘다(#88).
+    // 그 칸이 맨 위(첫 영상)면 두어서, 거기서 아래로 당기면 지금처럼 새로고침된다
+    var insideScrolledArea = function (event) {
+      var path = event.composedPath ? event.composedPath() : [event.target];
+      for (var i = 0; i < path.length; i++) {
+        var node = path[i];
+        if (!node || node.nodeType !== 1 || !(node.scrollTop > 0)) continue;
+        if (/(auto|scroll|overlay)/.test(getComputedStyle(node).overflowY)) return true;
+      }
+      return false;
     };
-    window.addEventListener("pointerup", release, true);
-    window.addEventListener("pointercancel", release, true);
+    // 안쪽 칸 때문에 끈 것인가. 그 칸이 스크롤을 시작하면 브라우저가 누름을 놓았다고(pointercancel) 알리는데 손가락은 아직 화면에 있다.
+    // 그때 다시 켜면 손짓 중간에 새로고침이 잡힐 수 있어서, 이때는 손가락을 다 뗄 때(touchend·touchcancel)까지 꺼 둔다
+    var heldByScroll = false;
+    window.addEventListener("pointerdown", function (event) {
+      if (!event.isPrimary) return;
+      var owns = ownsVerticalDrag(event);
+      heldByScroll = !owns && insideScrolledArea(event);
+      setDragging(owns || heldByScroll);
+    }, true);
+    window.addEventListener("pointerup", function (event) {
+      if (event.isPrimary) setDragging(false);
+    }, true);
+    window.addEventListener("pointercancel", function (event) {
+      if (event.isPrimary && !heldByScroll) setDragging(false);
+    }, true);
+    var releaseTouch = function (event) {
+      if (!heldByScroll || event.touches.length > 0) return;
+      heldByScroll = false;
+      setDragging(false);
+    };
+    window.addEventListener("touchend", releaseTouch, { capture: true, passive: true });
+    window.addEventListener("touchcancel", releaseTouch, { capture: true, passive: true });
   }
   // 영상 전체 화면: 앱이 이 동안만 가로 화면을 허용한다. 이벤트가 겹쳐 와도 바뀔 때만 보낸다
   var fullscreen = false;
@@ -294,7 +322,10 @@ export type WebMessage =
    * 열린 동안 그 화면 밀어 닫기를 끄고, 그 화면이 보이는 동안 아래 탭을 막는다. 안드로이드는 당겨서 새로고침도 끈다
    */
   | { type: "modal"; open: boolean }
-  /** 웹이 세로 끌기를 직접 받는 곳(끌어 옮기는 손잡이 등)을 눌렀다·뗐다(appBootScript, 안드로이드만) → 누르는 동안 당겨서 새로고침을 끈다 */
+  /**
+   * 웹이 세로 끌기를 직접 받는 곳(끌어 옮기는 손잡이 등)이나 내려가 있는 안쪽 스크롤 칸(영상 화면 등)을 눌렀다·뗐다(appBootScript, 안드로이드만) →
+   * 누르는 동안 당겨서 새로고침을 끈다
+   */
   | { type: "drag"; active: boolean }
   /**
    * 웹이 그린 첫 화면의 모양(홈 맨 위 묶음·기록 묶음 순서·내 선수 수, korleaguer-web AppShape). 화면마다 자기 몫만 보내므로 값은 선택이다 →

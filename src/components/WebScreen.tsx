@@ -203,8 +203,8 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
   // 이 화면 이름을 소리로 알렸나(안드로이드, 아래 ready 메시지). 화면마다 처음 뜰 때 한 번만
   const titleAnnounced = useRef(false);
   // 안드로이드 당겨서 새로고침을 켤 때인가: 웹이 맨 위까지 올라가 있고(atTop), 웹 안 창(경기 상세 등)이 닫혀 있고(modalOpen 아님),
-  // 웹이 세로 끌기를 직접 받는 곳(내 선수 '화면 순서' 손잡이 등)을 누르고 있지 않다(webDrag 아님).
-  // 페이지 중간이나 창 안에서 위쪽을 보려고, 또는 손잡이를 아래로 끌 때 새로고침으로 새지 않게
+  // 웹이 세로 끌기를 직접 받는 곳(내 선수 '화면 순서' 손잡이 등)이나 내려가 있는 안쪽 스크롤 칸(영상 화면 등)을 누르고 있지 않다(webDrag 아님).
+  // 페이지 중간이나 창 안에서 위쪽을 보려고, 손잡이를 아래로 끌 때, 앞 영상으로 내릴 때 새로고침으로 새지 않게
   const [atTop, setAtTop] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [webDrag, setWebDrag] = useState(false);

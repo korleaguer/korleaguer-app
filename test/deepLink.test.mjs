@@ -1,9 +1,10 @@
-// 바깥에서 들어온 앱 주소가 웹의 로그인 경로(/auth/…)를 열지 못하는지(src/lib/deepLink.ts, korleaguer-app#84).
+// 바깥에서 들어온 앱 주소가 웹의 로그인 경로(/auth/…)를 열지 못하는지(src/lib/deepLink.ts, korleaguer-app#84),
+// 로그인을 마치고 돌아갈 화면에서 로그인 경로를 알아보는지(korleaguer-app#86).
 // 실행: node --test "test/*.test.mjs" (node 기본 테스트 도구. node가 .ts의 타입만 지우고 바로 읽는다)
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { isAuthPath, linksToAuthPath } from "../src/lib/deepLink.ts";
+import { isAuthPath, isLoginPath, linksToAuthPath } from "../src/lib/deepLink.ts";
 
 describe("isAuthPath", () => {
   it("로그인 경로를 막는다", () => {
@@ -93,6 +94,41 @@ describe("linksToAuthPath", () => {
       "/home-sub?path=/my",
     ]) {
       assert.equal(linksToAuthPath(url), false, url);
+    }
+  });
+});
+
+describe("isLoginPath", () => {
+  it("로그인 도중에 지나는 경로를 알아본다", () => {
+    for (const path of [
+      "/auth/login/kakao",
+      "/auth/login/google",
+      "/auth/complete?code=x&verifier=y&next=/my",
+      "/auth",
+      "/oauth2/authorization/kakao",
+      "/oauth2/authorization/google?app=1",
+      "/OAuth2/authorization/kakao",
+      "/oauth2",
+      "/%6Fauth2/authorization/kakao",
+      "/x/../oauth2/authorization/kakao",
+    ]) {
+      assert.equal(isLoginPath(path), true, path);
+    }
+  });
+
+  it("보통 화면은 그대로 둔다", () => {
+    for (const path of [
+      "/",
+      "/players/1",
+      "/my?period=30",
+      "/news?next=/auth/complete",
+      "/privacy",
+      "/author",
+      "/oauth",
+      "/oauth2x/authorization/kakao",
+      "/records#oauth2",
+    ]) {
+      assert.equal(isLoginPath(path), false, path);
     }
   });
 });

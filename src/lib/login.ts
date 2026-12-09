@@ -9,6 +9,7 @@
 import * as Crypto from "expo-crypto";
 import * as WebBrowser from "expo-web-browser";
 
+import { isLoginPath } from "@/lib/deepLink";
 import { isOwnSite, isSitePath, webUrl } from "@/lib/site";
 
 /** 서버가 로그인이 끝나면 보내는 앱 주소(앱 설정 scheme이 korleaguer, 서버 LoginSuccessHandler.APP_RETURN) */
@@ -33,9 +34,13 @@ export function codeOf(returnUrl: string): string | null {
   return code !== null && /^[A-Za-z0-9_-]{43}$/.test(code) ? code : null;
 }
 
-/** 로그인을 마친 웹뷰가 열 웹 주소. next는 로그인 버튼을 누른 화면(우리 사이트 경로만, 아니면 홈) */
+/**
+ * 로그인을 마친 웹뷰가 열 웹 주소. next는 로그인 버튼을 누른 화면(우리 사이트 경로만, 아니면 홈).
+ * next가 로그인 도중에 지나는 경로(/auth/…, /oauth2/…)면 홈으로 보낸다. 그대로 두면 /auth/complete가 그 경로로 보내
+ * 로그인이 처음부터 다시 시작되고 시스템 로그인 창이 또 뜬다(korleaguer-app#86)
+ */
 export function completeUrl(code: string, verifier: string, next: string): string {
-  const back = isSitePath(next) && !LOGIN_START.test(next.split(/[?#]/)[0]) ? next : "/";
+  const back = isSitePath(next) && !isLoginPath(next) ? next : "/";
   return webUrl("/auth/complete") + "?" + new URLSearchParams({ code, verifier, next: back }).toString();
 }
 

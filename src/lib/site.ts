@@ -81,7 +81,9 @@ const APP_EVENT = "korleaguer:app";
  * - window.KORLeaguerApp: 웹 스크립트가 앱 안인지, 어느 기기·버전·기능(features)인지 알 수 있게.
  * - 같은 사이트의 다른 화면으로 가는 링크를 누르면 웹 안에서 바꾸지 않고 앱에 {type:"open", path}를 보낸다.
  *   앱이 그 화면을 새 네이티브 화면으로 밀어 넣는다. 같은 주소에서 ?·# 뒤만 바뀌는 링크(필터 등)는 웹이 그대로 처리한다.
- *   React(Next.js 링크)보다 먼저 받도록 window의 capture 단계에서 듣고, 가로챈 클릭은 웹으로 내려보내지 않는다.
+ *   React(Next.js 링크)보다 먼저 받도록 window의 capture 단계에서 듣고, 가로챈 클릭은 웹 이동만 막는다(preventDefault).
+ *   누름은 웹으로 그대로 내려가 링크에 건 웹 동작(알림 치우기·창 닫기)이 돌고, Next 링크는 막힌 누름이라 이동하지 않는다.
+ *   로그인 경로(/auth/…, /oauth2/…) 링크는 가로채지 않는다. 이 웹뷰가 따라가다 로그인 시작 주소에서 앱이 시스템 로그인 창을 연다.
  * - 화면 확대(두 손가락 벌리기)는 막지 않는다. 글자를 키워도 안 보이는 사람이 확대해 볼 수 있어야 한다(WCAG 1.4.4, #46).
  *   웹의 viewport 설정을 그대로 쓰고, 두 번 탭 확대는 웹이 막는다(touch-action: manipulation, korleaguer-web#264).
  * - 문서의 글과 틀이 준비되고(DOMContentLoaded) 화면에 한 번 그려지면 앱에 {type:"ready", title}을 보낸다(WebMessage).
@@ -123,8 +125,13 @@ export function appBootScript(fontScale: number): string {
     if (control && link.contains(control)) return;
     var url = new URL(link.href, location.href);
     if (url.origin !== location.origin || url.pathname === location.pathname) return;
+    // 로그인 버튼(/auth/login/kakao → /oauth2/authorization/kakao)은 화면이 아니다. 새 화면으로 쌓으면 그 화면 주소가
+    // '로그인 뒤 돌아갈 화면'이 되어 로그인을 마치자마자 로그인이 다시 시작됐다. 이 웹뷰가 그대로 따라가게 두면
+    // 앱이 로그인 시작 주소에서 이동을 막고 시스템 로그인 창을 연다(WebScreen shouldStartLoad, #86)
+    if (/^\\/(auth|oauth2)(\\/|$)/i.test(url.pathname)) return;
+    // 웹 이동만 막고 누름은 웹으로 그대로 내려보낸다. 링크에 건 웹 동작(알림 치우기·창 닫기)은 돌아야 하고,
+    // Next 링크는 이미 막힌 누름(defaultPrevented)이면 이동하지 않는다(next/link onClick, #86)
     event.preventDefault();
-    event.stopPropagation();
     window.ReactNativeWebView.postMessage(JSON.stringify({ type: "open", path: url.pathname + url.search + url.hash }));
   }, true);
   // 안드로이드 웹뷰는 웹이 손짓을 직접 받는지 부모 뷰에 알리지 않는다. 그래서 페이지 맨 위에서 끌어 옮기는 손잡이를

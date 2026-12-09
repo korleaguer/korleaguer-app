@@ -1,4 +1,6 @@
-// 바깥(기기)에서 앱에 넘긴 주소(korleaguer://…?path=/…)를 거르는 규칙. src/app/+native-intent.tsx가 쓴다.
+// 웹의 로그인 경로를 알아보는 규칙.
+// - 바깥(기기)에서 앱에 넘긴 주소(korleaguer://…?path=/…)를 거른다(isAuthPath·linksToAuthPath, src/app/+native-intent.tsx).
+// - 로그인을 마치고 돌아갈 화면에서 로그인 경로를 뺀다(isLoginPath, lib/login.ts·WebScreen, korleaguer-app#86).
 // node로 바로 테스트하려고(test/deepLink.test.mjs) 다른 파일을 가져오지 않는다.
 
 /** 퍼센트로 몇 겹까지 풀어 볼까. 이보다 많이 감싼 값은 정상 링크가 아니라고 보고 막는다 */
@@ -31,18 +33,31 @@ function firstSegment(path: string): string {
 }
 
 /**
- * 웹뷰에 열면 웹의 로그인 경로(/auth, /auth/…)로 가는 값인가. 퍼센트로 감싼 것을 한 겹씩 벗기며 볼 때마다 확인한다.
- * 너무 여러 겹이면 막는 쪽으로 둔다
+ * 경로의 첫 칸이 names 가운데 하나인가. 퍼센트로 감싼 것을 한 겹씩 벗기며 볼 때마다 확인한다.
+ * 너무 여러 겹이면 그렇다고(막는 쪽으로) 둔다
  */
-export function isAuthPath(value: string): boolean {
+function firstSegmentIn(value: string, names: readonly string[]): boolean {
   let current = value;
   for (let i = 0; i <= MAX_DECODE; i++) {
-    if (firstSegment(current) === "auth") return true;
+    if (names.includes(firstSegment(current))) return true;
     const next = decodeOnce(current);
     if (next === current) return false;
     current = next;
   }
   return true;
+}
+
+/** 웹뷰에 열면 웹의 로그인 경로(/auth, /auth/…)로 가는 값인가 */
+export function isAuthPath(value: string): boolean {
+  return firstSegmentIn(value, ["auth"]);
+}
+
+/**
+ * 로그인 도중에만 지나는 경로인가: 웹의 로그인 시작·마무리(/auth/login/kakao, /auth/complete)와 그 뒤 서버의 로그인 시작 주소
+ * (/oauth2/authorization/kakao). 로그인을 마치고 이 경로로 돌아가면 로그인이 처음부터 다시 시작된다
+ */
+export function isLoginPath(value: string): boolean {
+  return firstSegmentIn(value, ["auth", "oauth2"]);
 }
 
 /**

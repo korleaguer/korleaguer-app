@@ -15,13 +15,14 @@ function decodeOnce(value: string): string {
 /**
  * 경로의 첫 칸(소문자). 브라우저가 주소를 고치는 방식을 흉내 낸다:
  * ?·# 뒤는 버리고, 탭·줄바꿈은 지우고, 역빗금은 빗금으로, 빈 칸("//")과 "."은 건너뛰고, ".."은 앞 칸을 지운다.
- * ";" 뒤(경로 매개변수)도 버린다. "/x/.././/Auth;a/complete" → "auth"
+ * ";" 뒤(경로 매개변수)도 버린다. 브라우저처럼 "%2e"도 점으로 본다("/a%3Fb/%2e%2e/auth" → "auth"; 풀어 본 겹에서는
+ * 풀린 "?"가 앞을 잘라 버려 이 겹에서 잡아야 한다). "/x/.././/Auth;a/complete" → "auth"
  */
 function firstSegment(path: string): string {
   const segments: string[] = [];
   const clean = path.split(/[?#]/)[0].replace(/[\t\n\r]/g, "").replace(/\\/g, "/");
   for (const raw of clean.split("/")) {
-    const segment = raw.split(";")[0].trim();
+    const segment = raw.split(";")[0].trim().replace(/%2e/gi, ".");
     if (segment === "" || segment === ".") continue;
     if (segment === "..") segments.pop();
     else segments.push(segment);

@@ -3,7 +3,7 @@ import { DarkTheme, DefaultTheme, ThemeProvider } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
 import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, type ComponentProps } from "react";
 import { Platform, useColorScheme } from "react-native";
 
 import { useModalLocked } from "@/lib/modalLock";
@@ -23,6 +23,17 @@ const TAB_ICONS = {
     selected: require("../../assets/tab-icons/play_circle_fill.png"),
   },
 };
+
+/**
+ * 탭 화면을 언제나 누를 수 있게 둔다(korleaguer-app#94).
+ * Expo Router 네이티브 탭은 고르지 않은 탭 화면에 pointerEvents "none"을 주는데, 어느 탭이 골라졌는지를 useDeferredValue로
+ * 늦춰 읽는다(NativeTabsView.shared useSelectedScreenKey). 그래서 탭 막대를 누르면 기기는 새 탭을 바로 보여 주지만, JS가 한 번 더
+ * 그릴 때까지 새 탭 화면은 "none"으로 남는다. 아이폰에서 "none"은 그 화면의 userInteractionEnabled를 꺼서 웹뷰가 누름·스크롤을
+ * 받지 못했다. 이 값(nativeProps)은 라이브러리가 넣는 pointerEvents 뒤에 펼쳐져 그것을 덮는다(test/nativeTabs.test.mjs가 지킨다).
+ * 고르지 않은 탭 화면은 기기가 화면에서 떼어 두므로(iOS UITabBarController, 안드로이드 Fragment detach) 이 값과 상관없이 눌리지 않는다.
+ * 안드로이드 탭 화면(TabsScreen)은 RN 뷰가 아니라 pointerEvents를 쓰지 않으므로 아무 일도 없다
+ */
+const ALWAYS_TOUCHABLE = { pointerEvents: "box-none" } as ComponentProps<typeof NativeTabs.Trigger>["unstable_nativeProps"];
 
 export default function RootLayout() {
   const colors = useColors();
@@ -62,21 +73,21 @@ export default function RootLayout() {
         iconColor={{ default: colors.muted, selected: colors.accentInk }}
         labelStyle={{ default: { color: colors.muted }, selected: { color: colors.accentInk, fontWeight: "600" } }}
       >
-        <NativeTabs.Trigger name="(home)" {...lock}>
+        <NativeTabs.Trigger name="(home)" {...lock} unstable_nativeProps={ALWAYS_TOUCHABLE}>
           <NativeTabs.Trigger.Label>홈</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon src={TAB_ICONS.home} renderingMode="template" />
         </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="(players)" {...lock}>
+        <NativeTabs.Trigger name="(players)" {...lock} unstable_nativeProps={ALWAYS_TOUCHABLE}>
           <NativeTabs.Trigger.Label>선수</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon src={TAB_ICONS.players} renderingMode="template" />
         </NativeTabs.Trigger>
         {/* 세 번째 칸은 '소식' 자리로 비워 두었던 곳(11-12 결정). 기사를 선수별로 걸러 보는 웹 /news */}
-        <NativeTabs.Trigger name="(news)" {...lock}>
+        <NativeTabs.Trigger name="(news)" {...lock} unstable_nativeProps={ALWAYS_TOUCHABLE}>
           <NativeTabs.Trigger.Label>뉴스</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon src={TAB_ICONS.news} renderingMode="template" />
         </NativeTabs.Trigger>
         {/* 네 번째 칸: 선수 하이라이트를 세로로 넘겨 보는 웹 /videos(사용자 2026-12-08 '메뉴 4칸' 결정) */}
-        <NativeTabs.Trigger name="(videos)" {...lock}>
+        <NativeTabs.Trigger name="(videos)" {...lock} unstable_nativeProps={ALWAYS_TOUCHABLE}>
           <NativeTabs.Trigger.Label>영상</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon src={TAB_ICONS.videos} renderingMode="template" />
         </NativeTabs.Trigger>

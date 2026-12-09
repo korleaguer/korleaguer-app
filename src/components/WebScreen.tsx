@@ -183,6 +183,8 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
   const focusedBefore = useRef(false);
   // 지금 이 화면이 보이는 중인가(탭이 골라져 있고 스택 맨 위). 탭 누름 순간에는 '누르기 전' 상태다.
   const active = useRef(false);
+  // 이 화면을 닫는 중인가(closeScreen). 닫기를 한 번만 하려고 둔다. 다시 보이면(focus) 푼다
+  const closing = useRef(false);
   // 처음 보일 때 웹뷰를 만든다. 앱을 켜자마자 세 탭이 한꺼번에 웹을 불러오지 않게.
   const [started, setStarted] = useState(false);
   // 글과 틀이 준비됐나. 준비 전에는 그 화면 모양의 회색 뼈대(LoadingSkeleton)를 덮는다. 다시 불러오기(reloadCovered)로 다시 덮으면 false로 돌아간다.
@@ -312,6 +314,7 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
       if (focusedBefore.current) webview.current?.injectJavaScript(appEventScript({ type: "focus" }));
       focusedBefore.current = true;
       active.current = true;
+      closing.current = false;
       setFocused(true);
       setStarted(true);
 
@@ -402,8 +405,15 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
     [tab],
   );
 
-  /** 이 화면을 닫는다. 아래 화면이 없으면(딥 링크로 하위 화면부터 열린 경우) 그 탭 첫 화면으로 간다 */
+  /**
+   * 이 화면을 닫는다. 아래 화면이 없으면(딥 링크로 하위 화면부터 열린 경우) 그 탭 첫 화면으로 간다.
+   * 한 번만 닫는다: 웹 '뒤로'를 빠르게 두 번 누르면 두 번째 요청이 이미 스택에서 빠진(밀려 나가는 중인) 이 화면의 goBack을 다시
+   * 불러, 받을 곳이 없는 요청이 탭 묶음으로 올라가 다른 탭(홈)으로 튀었다(#87). 그래서 닫는 중이거나 이 화면이 지금 보이는 화면이
+   * 아니면(이미 빠졌거나 위에 다른 화면이 있다) 아무것도 하지 않는다. 닫았는데 화면이 남아 다시 보이면 focus에서 깃발을 푼다
+   */
   const closeScreen = useCallback(() => {
+    if (closing.current || !navigation.isFocused()) return;
+    closing.current = true;
     if (navigation.canGoBack()) navigation.goBack();
     else router.replace(TABS[tab].root);
   }, [navigation, tab]);

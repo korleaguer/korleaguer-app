@@ -1,6 +1,7 @@
 // 화면 하나 = 웹뷰 하나. 탭 첫 화면도, 그 위에 쌓는 하위 화면(선수 페이지 등)도 이것이다.
 // 화면마다 웹뷰가 따로라서, 하위 화면을 닫으면 아래 화면이 스크롤까지 그대로 다시 보인다.
 import { router, useFocusEffect, useNavigation } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import * as WebBrowser from "expo-web-browser";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -58,6 +59,12 @@ type AppWebView = WebView<object>;
  * 잠깐 다른 앱을 보고 오는 정도(알림 확인 등)에는 다시 받지 않는다.
  */
 const REFRESH_AFTER_BACKGROUND_MS = 60_000;
+
+/**
+ * 웹이 화면을 검게 꽉 채우는 경로(영상 탭 첫 화면). 위쪽 상태 막대 자리도 검게 칠하고 시계·배터리를 밝게 한다
+ * (웹 korleaguer/korleaguer-web#530, 이슈 #92)
+ */
+const DARK_PATHS = new Set(["/videos"]);
 
 /**
  * 웹이 이만큼 넘게 안 뜨면 회색 뼈대에 '오래 걸리고 있어요' + '다시 불러오기'를 보인다.
@@ -461,12 +468,16 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
     [colors.accent, startLogin],
   );
 
+  const dark = DARK_PATHS.has(path);
   return (
     // 웹 뒤 바탕은 앱이 웹 바탕색으로 칠한다. 웹뷰는 투명하게 두어서, 웹이 아직(또는 다시) 그려지지 않은 순간에도
     // 흰색 대신 이 색이 보인다(어두운 모드에서 밀어 돌아갈 때 아래 화면이 잠깐 하얗게 비치던 것).
-    <View style={[styles.fill, { paddingTop: insets.top, backgroundColor: colors.background }]}>
-      {/* 위쪽 상태 막대(시계·배터리) 자리는 웹 머리글과 같은 색으로 칠해 이어 보이게 한다 */}
-      <View style={[styles.statusBar, { height: insets.top, backgroundColor: colors.surface }]} />
+    <View style={[styles.fill, { paddingTop: insets.top, backgroundColor: dark ? "#000" : colors.background }]}>
+      {/* 위쪽 상태 막대(시계·배터리) 자리는 웹 머리글과 같은 색으로 칠해 이어 보이게 한다. 영상 화면이면 웹 바탕과 같은 검정 */}
+      <View style={[styles.statusBar, { height: insets.top, backgroundColor: dark ? "#000" : colors.surface }]} />
+      {/* 어두운 화면이 보이는 동안만 시계·배터리를 밝게 한다. 떠나면 사라져 _layout의 StatusBar(테마를 따름)로 돌아간다.
+          나중에 그린 StatusBar가 이긴다. 명령(setStyle)으로 바꾸면 _layout의 StatusBar가 다시 그려질 때 덮였다 */}
+      {dark && focused && <StatusBar style="light" />}
       {started ? (
         <View
           ref={webArea}

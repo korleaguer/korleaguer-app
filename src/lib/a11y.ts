@@ -1,5 +1,5 @@
-// 화면 낭독기(iOS VoiceOver, 안드로이드 TalkBack) 도우미.
-import { useEffect, type RefObject } from "react";
+// 화면 낭독기(iOS VoiceOver, 안드로이드 TalkBack)와 '동작 줄이기' 도우미.
+import { useEffect, useState, type RefObject } from "react";
 import { AccessibilityInfo, type HostInstance } from "react-native";
 
 /**
@@ -27,4 +27,29 @@ export function focusLater(ref: RefObject<HostInstance | null>, stillWanted?: ()
  */
 export function useAccessibilityFocus(ref: RefObject<HostInstance | null>, when = true): void {
   useEffect(() => (when ? focusLater(ref) : undefined), [ref, when]);
+}
+
+/** 마지막으로 안 '동작 줄이기' 값. 탭마다 훅을 새로 부를 때 기기에 다시 묻는 동안 이 값으로 시작한다 */
+let lastReduceMotion = false;
+
+/**
+ * 기기의 '동작 줄이기'(아이폰)·'애니메이션 삭제'(안드로이드)가 켜져 있나. 앱이 켜져 있는 동안 바꿔도 따라간다.
+ * 처음 값을 기기에 묻는 동안은 마지막으로 안 값이다(앱을 켠 뒤 처음 한 번은 false)
+ */
+export function useReduceMotion(): boolean {
+  const [reduce, setReduce] = useState(lastReduceMotion);
+  useEffect(() => {
+    let alive = true;
+    const remember = (value: boolean) => {
+      lastReduceMotion = value;
+      if (alive) setReduce(value);
+    };
+    void AccessibilityInfo.isReduceMotionEnabled().then(remember);
+    const sub = AccessibilityInfo.addEventListener("reduceMotionChanged", remember);
+    return () => {
+      alive = false;
+      sub.remove();
+    };
+  }, []);
+  return reduce;
 }

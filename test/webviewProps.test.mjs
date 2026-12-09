@@ -32,7 +32,9 @@ describe("웹뷰 숫자 속성", () => {
 
   for (const name of props) {
     it(`${name}에 글자 값을 그대로 넘기지 않는다`, () => {
-      assert.doesNotMatch(screen, new RegExp(`\\b${name}=["']`), `${name}="..."은 안드로이드에서 앱을 끕니다`);
+      // name="...", name={"..."}, name={`...`}를 모두 잡는다
+      const stringValue = new RegExp("\\b" + name + "=(?:[\"']|\\{\\s*[\"'`])");
+      assert.doesNotMatch(screen, stringValue, `${name}에 글자를 넘기면 안드로이드에서 앱이 꺼집니다`);
     });
   }
 });

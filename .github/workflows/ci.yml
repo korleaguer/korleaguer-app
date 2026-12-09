@@ -29,7 +29,8 @@ permissions:
 
 jobs:
   check:
-    name: lint · typecheck · test · doctor · bundle
+    # 이 이름은 develop 보호 규칙이 통과를 요구하는 검사 이름이다. 바꾸면 규칙도 함께 바꿔야 한다(안 그러면 모든 PR이 병합되지 않는다).
+    name: lint · typecheck · doctor · bundle
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:

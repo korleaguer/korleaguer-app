@@ -55,8 +55,9 @@ jobs:
         run: npm run typecheck
 
       # node 기본 테스트 도구로 test/ 아래 *.test.mjs를 돌린다(새 패키지 없이. node가 .ts의 타입만 지우고 읽는다).
+      # package.json에 npm 명령으로 두지 않았다. package.json을 바꾸면 위 expo-doctor가 이 PR과 상관없는 패키지 판까지 검사한다.
       - name: 테스트
-        run: npm test
+        run: node --test "test/*.test.mjs"
 
       # expo-doctor의 버전 검사(패키지가 Expo SDK 권장 버전과 맞는지)는 Expo가 새 패치판을 낸 날부터 아무 PR이나 빨간불로 만든다
       # (2026-11-11~18 실패 5건이 모두 이것이었다). 그래서 PR에서는 패키지(package.json·package-lock.json)를 바꾼 PR만 버전을 검사한다.

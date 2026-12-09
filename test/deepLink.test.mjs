@@ -1,5 +1,5 @@
 // 바깥에서 들어온 앱 주소가 웹의 로그인 경로(/auth/…)를 열지 못하는지(src/lib/deepLink.ts, korleaguer-app#84).
-// 실행: npm test (node 기본 테스트 도구. node가 .ts의 타입만 지우고 바로 읽는다)
+// 실행: node --test "test/*.test.mjs" (node 기본 테스트 도구. node가 .ts의 타입만 지우고 바로 읽는다)
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 

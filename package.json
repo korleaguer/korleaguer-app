@@ -9,7 +9,6 @@
     "android": "expo start --android",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "test": "node --test \"test/*.test.mjs\"",
     "doctor": "expo-doctor",
     "bundle": "expo export --platform ios --platform android --output-dir dist"
   },

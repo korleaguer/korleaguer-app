@@ -148,6 +148,8 @@ assets/images/            앱 아이콘(iOS·안드로이드 적응형), 시작 
 assets/brand/mark.svg     로고 원본(혜성 공). 바꾸면 scripts/brand-assets.mjs로 위 그림을 다시 만든다
 ```
 
+안드로이드 권한은 `app.json`이 정한다. 남기는 것은 인터넷, 네트워크 상태(인터넷 끊김 안내, #105), 진동(손끝 진동)이다. Expo 기본 틀이 넣는 다른 앱 위에 표시(`SYSTEM_ALERT_WINDOW`, 개발 메뉴용)와 저장소 읽기·쓰기는 쓰지 않아 `android.blockedPermissions`로 뺀다(#106). `test/androidPermissions.test.mjs`가 이 목록을 지킨다.
+
 ## 알려진 한계
 
 - 안드로이드 당겨서 새로고침은 아직 기기에서 확인하지 못했다(react-native-webview의 당겨서 새로고침이 iOS 전용이라 앱이 따로 감쌌다). 페이지 맨 위에서 두 손가락 확대를 시작하면 새로고침으로 잡힐 수 있다. 기기에서 볼 것(페이지 맨 위에서. 새로고침 동그라미가 나오지 않고 창이 끌려야 한다):

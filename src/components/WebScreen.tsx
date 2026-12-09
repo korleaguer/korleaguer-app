@@ -604,7 +604,9 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
               allowsBackForwardNavigationGestures={isRoot}
               contentInsetAdjustmentBehavior="automatic"
               allowsLinkPreview={false}
-              decelerationRate="normal"
+              // 아이폰에서만 넘긴다. 아이폰 웹뷰는 "normal"을 숫자(0.998)로 바꿔 넘기지만 안드로이드 웹뷰는 글자 그대로 넘기고,
+              // 안드로이드 부품은 이 자리를 숫자로 읽어 글자가 오면 앱이 꺼진다(#102). 안드로이드는 이 속성을 쓰지 않는다
+              decelerationRate={Platform.OS === "ios" ? "normal" : undefined}
               // iOS가 메모리 부족으로 웹 화면을 내렸으면 다시 불러온다(그대로 두면 하얀 화면).
               // 화면을 여러 장 쌓으면 아래에 깔린 화면이 내려질 수 있는데, 다시 보일 때 이것으로 살아난다.
               onContentProcessDidTerminate={() => reloadCovered()}

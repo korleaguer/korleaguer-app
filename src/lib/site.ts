@@ -326,6 +326,21 @@ export function tabBarScript(height: number | null): string {
     : `${style}.setProperty("--app-tab-bar", ${JSON.stringify(`${Math.ceil(height)}px`)});true;`;
 }
 
+/** 웹에 알리는 회선 종류(window.KORLeaguerApp.network). 웹 korleaguer-web src/lib/network.ts와 같아야 한다 */
+export type AppNetwork = "wifi" | "cellular" | "other";
+
+/** 회선이 바뀌면 웹이 다시 읽으라고 보내는 이벤트(korleaguer-web src/lib/network.ts의 APP_NETWORK_EVENT) */
+const NETWORK_EVENT = "korleaguer:network";
+
+/**
+ * 웹에 회선 종류를 넣고 알리는 스크립트(webview.injectJavaScript에 넣는다, #112).
+ * 웹 영상 메뉴가 이 값으로 다음 영상을 미리 받는 양을 정한다(와이파이 끝까지, 모바일 데이터 첫 조각만).
+ * window.KORLeaguerApp은 appBootScript가 문서마다 만든다. 다시 불러오면 사라져서 준비될 때마다 다시 넣는다
+ */
+export function networkScript(network: AppNetwork): string {
+  return `if (window.KORLeaguerApp) { window.KORLeaguerApp.network = ${JSON.stringify(network)}; window.dispatchEvent(new Event(${JSON.stringify(NETWORK_EVENT)})); } true;`;
+}
+
 export type AppEvent =
   /** 다른 탭이나 다른 앱에 갔다가 이 탭으로 돌아왔다 → 웹이 최신 데이터로 다시 그린다 */
   | { type: "focus" }

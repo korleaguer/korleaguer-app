@@ -196,8 +196,10 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
   const active = useRef(false);
   // 이 화면을 닫는 중인가(closeScreen). 닫기를 한 번만 하려고 둔다. 다시 보이면(focus) 푼다
   const closing = useRef(false);
-  // 처음 보일 때 웹뷰를 만든다. 앱을 켜자마자 세 탭이 한꺼번에 웹을 불러오지 않게.
-  const [started, setStarted] = useState(false);
+  // 웹뷰를 만들었나. 탭 첫 화면은 처음 보일 때(focus) 만든다. 앱을 켜자마자 네 탭이 한꺼번에 웹을 불러오지 않게.
+  // 하위 화면은 쌓이자마자 늘 보이는 화면이라 처음 그릴 때부터 만든다. focus를 기다리면 효과가 돈 뒤 한 번 더 그려야 해서
+  // 웹 받기가 그만큼 늦게 시작됐다(#95)
+  const [started, setStarted] = useState(!isRoot);
   // 글과 틀이 준비됐나. 준비 전에는 그 화면 모양의 회색 뼈대(LoadingSkeleton)를 덮는다. 다시 불러오기(reloadCovered)로 다시 덮으면 false로 돌아간다.
   // react-native-webview의 startInLoadingState는 사진·로고까지 다 받은 뒤(load)에야 걷혀서,
   // 이미지 서버가 느리면 다 그려진 화면을 몇십 초씩 가린다(시뮬레이터에서 실제로 약 40초).
@@ -268,7 +270,8 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
   const tabBarNow = useRef(tabBar);
   useEffect(() => {
     tabBarNow.current = tabBar;
-    // 처음 그릴 때는 웹뷰가 아직 없어(started 전) 아무 일도 없고, 그 뒤로는 값이 바뀔 때만 돈다
+    // 처음 그릴 때는 웹뷰가 아직 없거나(탭 첫 화면, started 전) 문서가 아직 없어 아무 일도 없고(준비되면 ready에서 다시 넣는다),
+    // 그 뒤로는 값이 바뀔 때만 돈다
     webview.current?.injectJavaScript(tabBarScript(tabBar));
   }, [tabBar]);
   // 이 값을 바꾸면 웹뷰를 새로 만든다(안드로이드에서 웹 화면을 그리던 프로세스가 죽었을 때)

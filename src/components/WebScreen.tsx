@@ -24,6 +24,7 @@ import type { ShouldStartLoadRequest } from "react-native-webview/lib/WebViewTyp
 import LoadingSkeleton, { skeletonKindOf } from "@/components/LoadingSkeleton";
 import OfflineNotice from "@/components/OfflineNotice";
 import { focusLater } from "@/lib/a11y";
+import { isLoginPath } from "@/lib/deepLink";
 import { haptic } from "@/lib/haptics";
 import { appLoginUrl, signIn } from "@/lib/login";
 import { isModalLocked, setModalLock } from "@/lib/modalLock";
@@ -408,7 +409,10 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
     else router.replace(TABS[tab].root);
   }, [navigation, tab]);
 
-  // 웹뷰가 지금 보고 있는 우리 사이트 경로. 로그인을 마치면 이 화면으로 돌아온다
+  // 웹뷰가 지금 보고 있는 우리 사이트 경로. 로그인을 마치면 이 화면으로 돌아온다.
+  // 로그인 도중에 지나는 경로(/auth/…, /oauth2/…)로 가는 이동은 적지 않는다(아래 onNavigationStateChange). 로그인 버튼을 누르면
+  // 이 웹뷰가 /auth/login/kakao로 가기 시작한 뒤 로그인 시작 주소에서 앱이 막는데, 그 주소를 적으면 로그인을 마치고 그리로 돌아가
+  // 로그인이 다시 시작됐다(#86)
   const currentPath = useRef(wantedPath);
 
   /**
@@ -484,7 +488,7 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
                 canGoBack.current = state.canGoBack;
                 if (isOwnSite(state.url)) {
                   const { pathname, search, hash } = new URL(state.url);
-                  currentPath.current = pathname + search + hash;
+                  if (!isLoginPath(pathname)) currentPath.current = pathname + search + hash;
                 }
               }}
               onMessage={({ nativeEvent }) => {

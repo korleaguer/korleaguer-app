@@ -8,6 +8,7 @@ import { Platform } from "react-native";
 import { useReduceMotion } from "@/lib/a11y";
 import { haptic } from "@/lib/haptics";
 import { isModalLocked } from "@/lib/modalLock";
+import { stackAnimationFor } from "@/lib/stackAnimation";
 import { TABS, type TabId } from "@/lib/tabs";
 import { useColors } from "@/lib/theme";
 
@@ -30,9 +31,9 @@ export default function TabStack({ tab }: { tab: TabId }) {
   // 화면 방향 문서의 '전환은 300ms 안쪽'(web/UX-DIRECTION.md §3 움직임)보다 길었다. 오른쪽에서 밀려 들어오는 200ms 움직임
   // (ios_from_right: 시스템 config_shortAnimTime, 아래 화면은 30% 밀림)으로 바꾸고, '애니메이션 삭제'가 켜져 있으면 앱이 직접
   // 움직임을 끈다(같은 절 '동작 줄이기 설정이면 모두 끈다'). 아이폰은 시스템 밀기를 그대로 둔다(왼쪽 끝에서 밀어 닫는 손짓이
-  // 같은 움직임을 따라간다). 라이브러리 움직임 길이는 test/stackAnimation.test.mjs가 지킨다
+  // 같은 움직임을 따라간다). 고르는 규칙은 lib/stackAnimation.ts, 라이브러리 움직임 길이는 test/stackAnimation.test.mjs가 지킨다
   const reduceMotion = useReduceMotion();
-  const animation = Platform.OS !== "android" ? undefined : reduceMotion ? "none" : "ios_from_right";
+  const animation = stackAnimationFor(Platform.OS, reduceMotion);
 
   return (
     <Stack

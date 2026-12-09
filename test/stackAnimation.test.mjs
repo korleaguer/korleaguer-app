@@ -4,14 +4,17 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
+import { stackAnimationFor } from "../src/lib/stackAnimation.ts";
+
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
 const anim = (name) => read(`node_modules/react-native-screens/android/src/main/res/base/anim/${name}.xml`);
 
-test("TabStack은 안드로이드에서 ios_from_right를 쓰고, 동작 줄이기면 none을 쓴다", () => {
-  const src = read("src/components/TabStack.tsx");
-  assert.match(src, /Platform\.OS !== "android" \? undefined : reduceMotion \? "none" : "ios_from_right"/);
-  assert.match(src, /animation,/);
+test("안드로이드는 ios_from_right, 동작 줄이기면 none, 아이폰은 라이브러리 기본", () => {
+  assert.equal(stackAnimationFor("android", false), "ios_from_right");
+  assert.equal(stackAnimationFor("android", true), "none");
+  assert.equal(stackAnimationFor("ios", false), undefined);
+  assert.equal(stackAnimationFor("ios", true), undefined);
 });
 
 test("ios_from_right는 열고 닫는 네 움직임 모두 시스템 짧은 길이(config_shortAnimTime)다", () => {

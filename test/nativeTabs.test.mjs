@@ -39,8 +39,13 @@ describe("탭 화면 pointerEvents 덮기", () => {
       const screen = screenFunction(file);
       const spread = screen.indexOf("...shared.nativeRestOverrides");
       assert.notEqual(spread, -1, "nativeProps를 탭 화면에 펼치지 않습니다");
-      const pointerEvents = screen.indexOf("pointerEvents:");
-      if (pointerEvents === -1) return;
+      // 라이브러리가 pointerEvents를 여러 번 넣으면 마지막 것이 이긴다. 마지막 것보다 뒤에 펼쳐야 덮기가 먹는다
+      const pointerEvents = screen.lastIndexOf("pointerEvents:");
+      if (pointerEvents === -1) {
+        // Screen이 직접 넣지 않으면 공용 파일에서도 넣지 않아야 한다(자리만 옮겨 shared 묶음째 펼치면 여기서 잡는다)
+        assert.doesNotMatch(source("NativeTabsView.shared.js"), /pointerEvents/, "pointerEvents를 넣는 자리가 옮겨져 덮기를 확인할 수 없습니다");
+        return;
+      }
       assert.ok(spread > pointerEvents, "nativeProps가 pointerEvents보다 먼저 펼쳐져 덮기가 먹지 않습니다");
     });
   }

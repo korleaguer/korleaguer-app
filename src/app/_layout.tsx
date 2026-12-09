@@ -33,6 +33,8 @@ const TAB_ICONS = {
  * 고르지 않은 탭 화면은 기기가 화면에서 떼어 두므로(iOS UITabBarController, 안드로이드 Fragment detach) 이 값과 상관없이 눌리지 않는다.
  * 안드로이드 탭 화면(TabsScreen)은 RN 뷰가 아니라 pointerEvents를 쓰지 않으므로 아무 일도 없다
  */
+// unstable_nativeProps의 형(TabsScreenProps)에는 pointerEvents가 없지만 라이브러리는 받은 값을 탭 화면에 그대로 펼친다.
+// 그래서 형 검사로는 지킬 수 없고 test/nativeTabs.test.mjs가 펼치는 순서를 지킨다
 const ALWAYS_TOUCHABLE = { pointerEvents: "box-none" } as ComponentProps<typeof NativeTabs.Trigger>["unstable_nativeProps"];
 
 export default function RootLayout() {

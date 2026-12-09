@@ -45,6 +45,7 @@ import {
 } from "@/lib/site";
 import { updateShape } from "@/lib/shape";
 import { hideSplash } from "@/lib/splash";
+import { screensToDrop } from "@/lib/stackLimit";
 import { TABS, tabOfRoot, type TabId } from "@/lib/tabs";
 import { useColors, type Colors } from "@/lib/theme";
 
@@ -401,6 +402,8 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
   /**
    * 같은 사이트의 다른 화면을 연다. 탭 첫 화면 주소면 그 탭으로 가고(쌓지 않는다),
    * 아니면 이 탭에 새 화면으로 쌓는다(오른쪽에서 밀려 들어온다).
+   * 이 탭에 쌓인 화면이 한도(탭 첫 화면 포함 10장, lib/stackLimit)에 닿았으면 쌓기 전에 가장 오래된 하위 화면을 뺀다.
+   * 빠진 화면의 웹뷰가 사라져 메모리가 끝없이 늘지 않는다. 보고 있는 화면은 그대로이고 '뒤로'는 빠진 화면만 건너뛴다(#96)
    */
   const lastOpenAt = useRef(0);
   const openScreen = useCallback(
@@ -414,9 +417,18 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
       if (rootTab && target !== TABS[rootTab].root) {
         router.navigate({ pathname: TABS[rootTab].root, params: { path: target, at: String(nextScreenId++) } });
       } else if (rootTab) router.navigate(TABS[rootTab].root);
-      else router.push({ pathname: TABS[tab].sub, params: { path: target, id: String(nextScreenId++) } });
+      else {
+        const stack = navigation.getState();
+        if (stack) {
+          // 쌓인 화면(아래부터 지금 화면까지) 가운데 뺄 것을 하나씩 뺀다. source로 고른 화면 하나만 빠지고 그 위 화면은 남는다(StackRouter POP)
+          for (const key of screensToDrop(stack.routes.slice(0, stack.index + 1), TABS[tab].sub.slice(1))) {
+            navigation.dispatch({ type: "POP", payload: { count: 1 }, source: key, target: stack.key });
+          }
+        }
+        router.push({ pathname: TABS[tab].sub, params: { path: target, id: String(nextScreenId++) } });
+      }
     },
-    [tab],
+    [tab, navigation],
   );
 
   /**

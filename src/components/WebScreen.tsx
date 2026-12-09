@@ -165,6 +165,9 @@ const PAUSE_VIDEOS = `document.querySelectorAll("video").forEach(function (v) {
 });
 true;`;
 
+/** 닫기를 한 번만 하려고 세운 깃발을 늦어도 이만큼 뒤에 푼다(화면 넘김 움직임보다 길게) */
+const CLOSE_GUARD_MS = 1000;
+
 export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPathKey }: Props) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -414,6 +417,11 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
   const closeScreen = useCallback(() => {
     if (closing.current || !navigation.isFocused()) return;
     closing.current = true;
+    // 닫기가 화면을 바꾸지 못하면(탭 첫 화면에서 같은 첫 화면으로 바꾸기 등) focus가 다시 오지 않아 깃발이 남고 '뒤로'가 모두 막힌다.
+    // 그래서 잠깐 뒤에도 푼다. 그때 이미 닫혔으면 isFocused()가 false라 두 번째 닫기는 여전히 막힌다
+    setTimeout(() => {
+      closing.current = false;
+    }, CLOSE_GUARD_MS);
     if (navigation.canGoBack()) navigation.goBack();
     else router.replace(TABS[tab].root);
   }, [navigation, tab]);

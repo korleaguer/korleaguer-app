@@ -29,6 +29,7 @@ import { isLoginPath } from "@/lib/deepLink";
 import { haptic } from "@/lib/haptics";
 import { appLoginUrl, signIn } from "@/lib/login";
 import { isModalLocked, setModalLock } from "@/lib/modalLock";
+import { useAppNetwork } from "@/lib/network";
 import { setVideoFullscreen } from "@/lib/orientation";
 import {
   APP_USER_AGENT,
@@ -36,6 +37,7 @@ import {
   appEventScript,
   appFontScale,
   fontScaleScript,
+  networkScript,
   isOwnSite,
   isSitePath,
   offlineReason,
@@ -275,6 +277,14 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
     // 그 뒤로는 값이 바뀔 때만 돈다
     webview.current?.injectJavaScript(tabBarScript(tabBar));
   }, [tabBar]);
+  // 지금 회선 종류(와이파이·모바일 데이터)를 웹에 알린다(networkScript, #112). 웹 영상 메뉴가 다음 영상을 미리 받는 양을 이 값으로 정한다.
+  // 웹을 다시 불러오면 사라져서 준비될 때마다 다시 넣는다. 아직 모르면(null) 넣지 않고 웹이 스스로 고른다
+  const network = useAppNetwork();
+  const networkNow = useRef(network);
+  useEffect(() => {
+    networkNow.current = network;
+    if (network !== null) webview.current?.injectJavaScript(networkScript(network));
+  }, [network]);
   // 이 값을 바꾸면 웹뷰를 새로 만든다(안드로이드에서 웹 화면을 그리던 프로세스가 죽었을 때)
   const [generation, setGeneration] = useState(0);
   // 뼈대를 몇 번 다시 덮었나. 다시 불러오기마다 늘려 뼈대를 처음 상태(불투명·깜빡임)로 새로 그린다
@@ -546,6 +556,7 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
                   setLoadedPath((loaded) => loaded ?? wantedPath);
                   webview.current?.injectJavaScript(fontScaleScript(fontScaleNow.current));
                   if (tabBarNow.current !== null) webview.current?.injectJavaScript(tabBarScript(tabBarNow.current));
+                  if (networkNow.current !== null) webview.current?.injectJavaScript(networkScript(networkNow.current));
                   if (message.title) {
                     // 네이티브 화면에도 웹 화면 이름을 단다(머리글은 웹이 그려서 보이지는 않는다)
                     navigation.setOptions({ title: message.title });

@@ -56,9 +56,9 @@ sdkmanager "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.1.12297006"
 
 ```bash
 npm ci
-npx expo prebuild --platform android      # android/ 폴더를 만든다(저장소에 올리지 않는다)
-git checkout package.json                 # prebuild가 바꾼 스크립트를 되돌린다
-cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
+npx expo prebuild --platform android --clean   # android/ 폴더를 새로 만든다(저장소에 올리지 않는다)
+git checkout package.json                      # prebuild가 바꾼 스크립트를 되돌린다
+(cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a)
 ```
 
 - 결과는 `android/app/build/outputs/apk/release/app-release.apk`다. 정식 빌드라 앱 안에 코드가 다 들어가 Mac 없이 열린다.

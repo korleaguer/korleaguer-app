@@ -148,7 +148,7 @@ assets/images/            앱 아이콘(iOS·안드로이드 적응형), 시작 
 assets/brand/mark.svg     로고 원본(혜성 공). 바꾸면 scripts/brand-assets.mjs로 위 그림을 다시 만든다
 ```
 
-안드로이드 권한은 `app.json`이 정한다. 남기는 것은 인터넷, 네트워크 상태(인터넷 끊김 안내, #105), 진동(손끝 진동)이다. Expo 기본 틀이 넣는 다른 앱 위에 표시(`SYSTEM_ALERT_WINDOW`, 개발 메뉴용)와 저장소 읽기·쓰기는 쓰지 않아 `android.blockedPermissions`로 뺀다(#106). `test/androidPermissions.test.mjs`가 이 목록을 지킨다.
+안드로이드 권한은 `app.json`이 정한다. 남기는 것은 인터넷, 네트워크 상태(인터넷 끊김 안내, #105), 진동(손끝 진동)이다. Expo 기본 틀이 넣는 다른 앱 위에 표시(`SYSTEM_ALERT_WINDOW`, 개발 메뉴용)와 저장소 읽기·쓰기는 쓰지 않아 `android.blockedPermissions`로 뺀다(#106). 저장소 쓰기는 웹뷰 내려받기가 안드로이드 9 이하에서 쓰지만 앱 안 웹에는 내려받기가 없다. 내려받기나 그림 저장을 붙이면 다시 본다. `test/androidPermissions.test.mjs`가 이 목록을 지킨다.
 
 ## 알려진 한계
 

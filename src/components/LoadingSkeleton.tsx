@@ -2,7 +2,7 @@
 // 빙글이만 있는 빈 화면 대신, 웹 머리글과 같은 자리·크기의 머리글과 곧 나올 화면 모양을 닮은 회색 상자를 먼저 보여 준다.
 // 웹이 준비되면 짧게 사라지고, 그 자리에 같은 모양의 웹 머리글이 이어서 보인다.
 // 크기·여백은 웹(korleaguer-web)의 SiteHeader(높이 56, 좌우 16), main(좌우 12, 위 16), 카드(모서리 16)를 따른다.
-// 몸통 모양은 화면마다 다르다(홈·뉴스·기록·내 선수·선수 탭·선수·기사, 그 밖은 선수 카드 목록). 운영 휴대폰(375px) 첫 화면에서 잰 카드·줄의
+// 몸통 모양은 화면마다 다르다(홈·뉴스·기록·내 선수·선수·기사, 그 밖은 선수 카드 목록). 운영 휴대폰(375px) 첫 화면에서 잰 카드·줄의
 // 자리와 높이를 닮게 그려, 웹이 뜰 때 모양이 덜 바뀌게 한다(웹 뼈대 PageSkeleton과 같은 방식, #52).
 // 이 뼈대가 걷힌 뒤 웹 뼈대(korleaguer-web PageSkeleton)가 잠깐 보일 수 있다. 앱은 문서가 다 오면(appBootScript의 ready) 걷는데,
 // React는 받은 내용을 웹 뼈대가 처음 그려진 뒤 300ms가 지나야 드러내고 뷰 전환(뼈대 흐려짐 140ms)으로 바꾼다.
@@ -35,8 +35,8 @@ import type { Colors } from "@/lib/theme";
 // 그림 파일은 require로 불러온다(이미지 타입 선언 파일 expo-env.d.ts는 저장소에 없어서 import는 타입 검사가 못 찾는다)
 const LOGO_MARK = require("../../assets/images/logo-mark.png");
 
-/** 뼈대 모양: 홈, 뉴스 탭, 영상 탭, 기록 탭, 내 선수, 선수 탭(이동 연표), 선수 화면, 기사 화면, 그 밖(선수 카드 목록) */
-export type SkeletonKind = "home" | "news" | "videos" | "records" | "my" | "players" | "player" | "article" | "list";
+/** 뼈대 모양: 홈, 뉴스 탭, 영상 탭, 기록 탭, 내 선수, 선수 화면(선수 탭 포함), 기사 화면, 그 밖(선수 카드 목록) */
+export type SkeletonKind = "home" | "news" | "videos" | "records" | "my" | "player" | "article" | "list";
 
 /** 웹 경로("/players/1?x=1")로 뼈대 모양을 고른다 */
 export function skeletonKindOf(path: string): SkeletonKind {
@@ -53,16 +53,14 @@ export function skeletonKindOf(path: string): SkeletonKind {
       return "records";
     case "/my":
       return "my";
+    // 선수 탭: 웹이 목록 없이 첫 선수(내 선수 1번, 없으면 홈 성적표 순서 첫 선수)의 선수 화면으로 바로 보낸다(웹 #613)
     case "/players":
-      return "players";
+      return "player";
   }
   if (/^\/players\/[^/]+$/.test(pathname)) return "player";
   if (/^\/news\/[^/]+$/.test(pathname)) return "article";
   return "list";
 }
-
-/** 선수 탭 달 눈금(3~11월) 글자의 왼쪽 자리: 카드 안 폭(319px) 대비 %. 운영 휴대폰에서 잰 값 */
-const MONTH_TICKS = [0, 11.6, 22.9, 34.5, 45.8, 57.7, 69.3, 80.6, 92.2];
 
 /** 웹이 준비된 뒤 뼈대가 사라지는 시간 */
 const FADE_MS = 160;
@@ -238,8 +236,6 @@ function shapeOf(kind: SkeletonKind, c: Colors, shape: SkeletonShape): ReactElem
       return <RecordsShape c={c} order={shape.records} />;
     case "my":
       return <MyShape c={c} count={shape.my} />;
-    case "players":
-      return <PlayersShape c={c} />;
     case "player":
       return <PlayerShape c={c} />;
     case "article":
@@ -683,33 +679,45 @@ function Pills({ c, widths, mt }: { c: Colors; widths: number[]; mt: number }) {
   );
 }
 
-/** 선수 화면: 배너와 사진이 있는 머리 카드, '시즌 성적' 제목, 성적 칸 2×2 */
+/**
+ * 선수 화면(웹 /players/{id}. 선수 탭 /players도 웹이 첫 선수의 이 화면으로 바로 보낸다). 웹 뼈대 PageSkeleton의
+ * PlayerPickerSkeleton·PlayerSkeleton과 같은 모양이다: 맨 위 선수 알약 줄(흰 알약 88×40 여섯, 위아래 4, 화면 끝에서 잘림),
+ * 위 12에 머리 카드(팀 색 띠 68, 띠에 44 걸친 사진 96과 오른쪽 버튼 자리, 이름·한 줄·기본 정보·'프로필 ›' 줄, 아래 16),
+ * 위 16에 바로 가기 탭 줄(32 높이 여섯, 위아래 8), 위 16+8에 첫 칸 제목(26, 아래 10)과 흰 카드(256)
+ */
 function PlayerShape({ c }: { c: Colors }) {
-  const statCard = (key: number) => (
-    <View key={key} style={[styles.card, styles.statCard, { backgroundColor: c.surface }]}>
-      <Bone c={c} w={40} h={12} />
-      <Bone c={c} w={76} h={26} mt={12} r={8} />
-    </View>
-  );
   return (
     <>
-      <BandCard c={c} band={69}>
+      <View style={[styles.pillRow, { paddingVertical: 4, gap: 8 }]}>
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <Bone key={i} c={c} w={88} h={40} r={20} white />
+        ))}
+      </View>
+      <BandCard c={c} band={68} mt={12}>
         <View style={styles.heroBody}>
-          <View style={[styles.avatar, { backgroundColor: c.surface2, borderColor: c.surface }]} />
-          <Bone c={c} w={96} h={26} r={8} mt={12} />
-          <Bone c={c} w={130} h={12} mt={12} />
-          <Pills c={c} widths={[70, 110, 58, 64]} mt={18} />
-          <Bone c={c} w={170} h={28} r={14} mt={12} />
+          <View style={[styles.rowBetween, styles.heroTop]}>
+            <View style={[styles.avatar, { backgroundColor: c.surface2, borderColor: c.surface }]} />
+            <View style={{ marginBottom: 4 }}>
+              <Bone c={c} w={104} h={32} r={16} />
+            </View>
+          </View>
+          <Bone c={c} w={96} h={30} r={8} mt={8} />
+          <Bone c={c} w={128} h={12} mt={6} />
+          {/* 웹 w-3/4 max-w-72: 넓은 화면(아이패드)에서도 288을 넘지 않는다 */}
+          <View style={{ width: "75%", maxWidth: 288 }}>
+            <Bone c={c} w="100%" h={14} r={7} mt={12} />
+          </View>
+          <Bone c={c} w={144} h={14} r={7} mt={16} />
         </View>
       </BandCard>
-      <View style={styles.sectionTitle}>
-        <Bone c={c} w={130} h={22} onPage />
+      <View style={[styles.row, { gap: 6, marginTop: 16, paddingVertical: 8 }]}>
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <Bone key={i} c={c} w={50} h={32} r={16} onPage />
+        ))}
       </View>
-      <View style={styles.row}>
-        {[0, 1].map(statCard)}
-      </View>
-      <View style={[styles.row, { marginTop: 8 }]}>
-        {[2, 3].map(statCard)}
+      <View style={{ marginTop: 24 }}>
+        <Bone c={c} w={112} h={26} r={13} onPage />
+        <View style={[styles.card, { height: 256, marginTop: 10, backgroundColor: c.surface }]} />
       </View>
     </>
   );
@@ -729,51 +737,6 @@ function ArticleShape({ c }: { c: Colors }) {
       <Bone c={c} w="100%" h={16} mt={14} />
       <Bone c={c} w="58%" h={16} mt={14} />
     </View>
-  );
-}
-
-/**
- * 선수 탭(웹 /players, 이동 연표). 운영 휴대폰(375px) 화면에서 잰 자리·높이: 제목(30), 위 16에 흐린 한 줄(19: '2026 · 어디서 뛰었나'),
- * 위 12에 범례 한 줄(16), 위 12에 흰 카드. 카드 안은 위 12에 달 눈금 줄(16), 그 아래 선수 줄 여섯 개(높이 96, 줄 사이 선 1:
- * 위아래 12, 사진 28과 이름·팀 줄, 위 6에 달 띠 칸 18(띠는 12), 위 4에 사실 줄 16). 예전 카드 맨 위 안내 글('줄을 누르면 자세히
- * 보여요')은 웹 #329에서 줄 끝 › 표시로 바뀌어 없다(› 자리는 뼈대에 그리지 않는다). 웹 뼈대(PageSkeleton의 PlayersSkeleton, 웹 #346)도 같은 모양이다
- */
-function PlayersShape({ c }: { c: Colors }) {
-  return (
-    <>
-      <View style={styles.inset}>
-        <Bone c={c} w={72} h={30} r={8} onPage />
-      </View>
-      <View style={[styles.inset, { marginTop: 16 }]}>
-        <TextLine c={c} h={19} w={150} bh={14} />
-      </View>
-      <View style={[styles.row, styles.inset, { height: 16, marginTop: 12, gap: 12, alignItems: "center" }]}>
-        {[45, 45, 34, 48].map((w, i) => (
-          <Bone key={i} c={c} w={w} h={12} r={6} onPage />
-        ))}
-      </View>
-      <View style={[styles.card, styles.playersCard, { marginTop: 12, backgroundColor: c.surface }]}>
-        {/* 달 눈금: 3월~11월 아홉 칸. 웹은 달 위치(카드 폭 대비)에 글자를 놓는다 */}
-        <View style={{ height: 16, marginTop: 12 }}>
-          {MONTH_TICKS.map((x) => (
-            <View key={x} style={{ position: "absolute", left: `${x}%`, top: 3 }}>
-              <Bone c={c} w={10} h={10} />
-            </View>
-          ))}
-        </View>
-        {[0, 1, 2, 3, 4, 5].map((i) => (
-          <View key={i} style={[styles.playersRow, ruleAbove(c, i === 0)]}>
-            <View style={[styles.row, { alignItems: "center", gap: 8, height: 28 }]}>
-              <Bone c={c} w={28} h={28} r={14} />
-              <Bone c={c} w={38} h={22} />
-              <Bone c={c} w={80} h={14} />
-            </View>
-            <TextLine c={c} h={18} w="100%" bh={12} mt={6} />
-            <TextLine c={c} h={16} w={140} bh={12} mt={4} />
-          </View>
-        ))}
-      </View>
-    </>
   );
 }
 
@@ -853,10 +816,10 @@ const styles = StyleSheet.create({
   cardPad: { padding: 16 },
   row: { flexDirection: "row", gap: 8 },
   flex: { flex: 1 },
-  heroBody: { paddingHorizontal: 16, paddingBottom: 20 },
-  avatar: { width: 94, height: 94, borderRadius: 47, marginTop: -44, borderWidth: 4 },
-  sectionTitle: { marginTop: 28, marginBottom: 14, paddingHorizontal: 4 },
-  statCard: { flex: 1, height: 84, padding: 16 },
+  // 선수 머리 카드 몸통(웹 px-4 pb-4). 사진 줄은 띠 위로 44 걸치고, 사진과 오른쪽 버튼 자리는 아래 선에 맞춘다
+  heroBody: { paddingHorizontal: 16, paddingBottom: 16 },
+  heroTop: { marginTop: -44, alignItems: "flex-end", gap: 12 },
+  avatar: { width: 96, height: 96, borderRadius: 48, borderWidth: 4 },
   // 웹 NewsPhoto: 위 16, 모서리 12, 16:9
   photo: { width: "100%", marginTop: 16, borderRadius: 12, aspectRatio: 16 / 9 },
   divider: { height: 1, marginVertical: 16 },
@@ -912,9 +875,6 @@ const styles = StyleSheet.create({
   // 선수 알약: 왼쪽에 24 사진 자리
   playerPill: { height: 40, borderRadius: 20, justifyContent: "center", paddingLeft: 8 },
   listCard: { paddingHorizontal: 16, paddingVertical: 4 },
-  // 선수 탭 카드: 좌우 16, 아래 4(웹 px-4 pb-1). 선수 줄은 위아래 12(웹 py-3)
-  playersCard: { paddingHorizontal: 16, paddingBottom: 4 },
-  playersRow: { paddingVertical: 12 },
   // 기록 줄: 올해 넘은 기록 56, 내년에 넘을 기록 68
   recordRow: { height: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16 },
   nextRow: { height: 68, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16 },

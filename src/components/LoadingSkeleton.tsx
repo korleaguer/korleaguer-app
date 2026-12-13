@@ -703,7 +703,10 @@ function PlayerShape({ c }: { c: Colors }) {
           </View>
           <Bone c={c} w={96} h={30} r={8} mt={8} />
           <Bone c={c} w={128} h={12} mt={6} />
-          <Bone c={c} w="75%" h={14} r={7} mt={12} />
+          {/* 웹 w-3/4 max-w-72: 넓은 화면(아이패드)에서도 288을 넘지 않는다 */}
+          <View style={{ width: "75%", maxWidth: 288 }}>
+            <Bone c={c} w="100%" h={14} r={7} mt={12} />
+          </View>
           <Bone c={c} w={144} h={14} r={7} mt={16} />
         </View>
       </BandCard>

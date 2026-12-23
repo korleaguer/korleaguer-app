@@ -92,6 +92,8 @@ npm run bundle      # iOS·안드로이드 JS 묶음을 dist/에 만들어 보�
 
 CI(`.github/workflows/ci.yml`)가 PR마다 위 네 가지를 돌린다. 앱 파일 빌드·스토어 제출은 아직 자동화하지 않았다.
 
+`package.json`의 `overrides`는 보안 수정 때문에 따로 올린 버전이다. 그 라이브러리를 가져오는 쪽이 요구하는 버전이 바뀌면 `test/overrides.test.mjs`가 실패하니, 그때 지울 수 있는지 본다.
+
 ## 환경변수
 
 | 이름 | 기본값 | 설명 |

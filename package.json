@@ -13,17 +13,17 @@
     "bundle": "expo export --platform ios --platform android --output-dir dist"
   },
   "dependencies": {
-    "expo": "~58.1.2",
+    "expo": "~58.1.5",
     "expo-constants": "~58.0.15",
     "expo-crypto": "~58.0.9",
     "expo-file-system": "~58.0.14",
     "expo-font": "~58.0.11",
     "expo-haptics": "~58.0.8",
-    "expo-linking": "~58.0.17",
+    "expo-linking": "~58.0.18",
     "expo-network": "~58.0.6",
-    "expo-router": "~58.0.35",
+    "expo-router": "~58.1.2",
     "expo-screen-orientation": "~58.0.4",
-    "expo-splash-screen": "~58.0.15",
+    "expo-splash-screen": "~58.0.16",
     "expo-status-bar": "~58.0.6",
     "expo-symbols": "~58.0.5",
     "expo-system-ui": "~58.0.7",
@@ -41,5 +41,11 @@
     "eslint-config-expo": "~58.0.4",
     "expo-doctor": "^1.21.6",
     "typescript": "~6.0.3"
+  },
+  "overrides": {
+    "plist": "^5.0.1",
+    "@expo/fingerprint": {
+      "minimatch": "^11.0.8"
+    }
   }
 }

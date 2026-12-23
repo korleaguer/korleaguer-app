@@ -18,7 +18,7 @@ const installed = json("../package-lock.json").packages;
 // 가져오는 쪽, 덮는 라이브러리, overrides를 넣을 때 가져오는 쪽이 요구하던 범위, 수정된 버전
 const CASES = [
   { parent: "simple-plist", name: "plist", required: "^3.0.5", fixed: "5.0.1 이상" },
-  { parent: "@expo/fingerprint", name: "minimatch", required: "^10.2.6", fixed: "11.0.8 이상" },
+  { parent: "@expo/fingerprint", name: "minimatch", required: "^10.2.6", fixed: "11.0.14 이상" },
 ];
 
 describe("package.json overrides", () => {

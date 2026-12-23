@@ -47,7 +47,7 @@
       "plist": "^5.0.1"
     },
     "@expo/fingerprint": {
-      "minimatch": "^11.0.8"
+      "minimatch": "^11.0.14"
     }
   }
 }

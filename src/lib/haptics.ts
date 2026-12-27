@@ -12,8 +12,8 @@ export function isHapticStyle(value: unknown): value is HapticStyle {
 }
 
 /**
- * - tap: 가벼운 톡(빼기, 잡기)
- * - select: 고르기 틱(탭 바꾸기, 칸 옮기기, 사진·막대 고르기)
+ * - tap: 가벼운 톡(내 선수 빼기)
+ * - select: 고르기 틱(탭 바꾸기, 선수·날짜·그래프 점 고르기)
  * - success / error: 성공·실패(내 선수 넣기 / 꽉 차서 못 넣음)
  */
 export function haptic(style: HapticStyle): void {

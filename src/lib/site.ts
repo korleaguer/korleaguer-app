@@ -43,11 +43,10 @@ const appVersion = Constants.expoConfig?.version ?? "0";
  * - "stack": 하위 화면(선수 페이지 등)을 네이티브 화면으로 쌓는다. 웹의 '뒤로' 버튼은 앱에 {type:"back"}을 보낸다.
  * - "news-tab": 아래 탭에 '뉴스'(/news)가 있다. 웹은 /news를 탭 첫 화면으로 보고('뒤로' 없음), 앱이 보내는
  *   {type:"navigate"}로 그 탭의 주소를 바꾼다(korleaguer-web#206).
- * - "three-tabs": 아래 탭에 기록·내 선수가 없다. 웹은 /records·/my를 쌓인 화면으로 보고 '뒤로' 버튼을 보인다(#60~).
- *   이름은 홈·선수·뉴스 3칸이던 때 붙였다. 영상 칸을 더한 4칸 앱도 /records·/my는 탭이 아니라서 그대로 알린다.
+ * - "three-tabs": 아래 탭에 기록이 없다. 웹은 /records를 쌓인 화면으로 보고 '뒤로' 버튼을 보인다(#60~).
+ *   이름은 홈·선수·뉴스 3칸이던 때 붙였다. 영상 칸을 더한 4칸 앱도 /records는 탭이 아니라서 그대로 알린다.
  * - "videos-tab": 아래 탭에 '영상'(/videos)이 있다(#74, korleaguer-web#479). 웹은 /videos를 탭 첫 화면으로 보고 '뒤로'를 두지 않는다.
- * - "records-tab": 옛 값. 아래 탭 4번째가 '기록'(/records)이고 '내 선수'(/my)는 탭이 아니었다. #46~#59 빌드가 알리던 값이다
- *   (웹은 /my를 쌓인 화면으로 보고 '뒤로' 버튼을 보였다, korleaguer-web#267). 이 값도 three-tabs도 없는 앱(4번째 탭이 /my)에서는 /my가 탭 첫 화면이다.
+ * - "records-tab": 옛 값. 아래 탭 4번째가 '기록'(/records)이었다. #46~#59 빌드가 알리던 값이다. 웹은 이 값이 있으면 /records를 탭 첫 화면으로 본다.
  * - "share-image": 웹이 보낸 {type:"share-image"}의 그림을 앱이 받아 기기 공유 창에 그림 + 링크로 붙인다(#64, korleaguer-web#390).
  *   웹은 이 값이 있으면 선수 공유 창의 '그림 보내기'를 보인다. 아이폰만 알린다: 안드로이드의 RN Share는 글만 보내서
  *   그림을 보내려면 새 패키지(파일 저장·공유)가 필요하다(사용자 결정 2026-11-21, 새 패키지 없이 아이폰만).
@@ -93,7 +92,7 @@ const APP_EVENT = "korleaguer:app";
  * - 웹 안 창(<dialog>를 showModal로 연 것: 경기 상세·거론 구단)이 열려 있는지 새 문서마다(DOMContentLoaded) 한 번 {type:"modal", open}을
  *   보낸다. 앱은 이것으로 새 문서의 창 상태를 맞춘다. 열고 닫을 때는 웹이 직접 보낸다(korleaguer-web useAppModal, #298).
  *   안드로이드는 웹이 보내기 전부터 문서의 dialog[open]을 지켜보며 열고 닫힐 때도 보낸다(웹이 보내는 것과 같은 모양이다).
- * - 안드로이드: 웹이 세로 끌기를 직접 받는 곳(계산된 touch-action에 pan-y가 없는 요소와 그 안: 내 선수 '화면 순서' 손잡이 등)을
+ * - 안드로이드: 웹이 세로 끌기를 직접 받는 곳(계산된 touch-action에 pan-y가 없는 요소와 그 안: 위로 밀어 치우는 알림 띠 등)을
  *   누르면 {type:"drag", active:true}를, 손가락을 떼면(pointerup·pointercancel) false를 보낸다. 누르는 동안 앱이 당겨서 새로고침을 끈다.
  *   아래로 내려가 있는 세로 스크롤 칸(영상 화면의 넘기는 칸 등) 안을 눌러도 보낸다. 이때는 손가락을 다 뗄 때(touchend·touchcancel) false다.
  * - 영상이 전체 화면에 들어가거나 나올 때 {type:"fullscreen", active}를 보낸다. 앱이 이 동안만 가로 화면을 허용한다(#57).
@@ -377,7 +376,7 @@ export type WebMessage =
    */
   | { type: "drag"; active: boolean }
   /**
-   * 웹이 그린 첫 화면의 모양(홈 맨 위 묶음·기록 묶음 순서·내 선수 수, korleaguer-web AppShape). 화면마다 자기 몫만 보내므로 값은 선택이다 →
+   * 웹이 그린 첫 화면의 모양(홈 맨 위 묶음·기록 묶음 순서, korleaguer-web AppShape). 화면마다 자기 몫만 보내므로 값은 선택이다 →
    * 기기에 저장해 다음 실행 때 로딩 뼈대가 그 모양으로 그려진다(shape.ts)
    */
   | { type: "shape"; shape: ShapePatch }

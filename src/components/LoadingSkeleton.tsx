@@ -452,7 +452,7 @@ function SeasonBlock({ c }: { c: Colors }) {
       {[2, 1, 3].map((rows, group) => (
         <View key={group} style={{ marginTop: group === 0 ? 10 : 12 }}>
           <View style={styles.floorHead}>
-            <Bone c={c} w={group === 0 ? 76 : 48} h={14} onPage />
+            <Bone c={c} w={group === 0 ? 36 : 48} h={14} onPage />
             <Bone c={c} w={18} h={14} onPage />
           </View>
           <View style={[styles.card, styles.floorCard, { backgroundColor: c.surface }]}>

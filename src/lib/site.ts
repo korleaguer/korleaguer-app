@@ -134,7 +134,7 @@ export function appBootScript(fontScale: number): string {
     event.preventDefault();
     window.ReactNativeWebView.postMessage(JSON.stringify({ type: "open", path: url.pathname + url.search + url.hash }));
   }, true);
-  // 안드로이드 웹뷰는 웹이 손짓을 직접 받는지 부모 뷰에 알리지 않는다. 그래서 페이지 맨 위에서 끌어 옮기는 손잡이를
+  // 안드로이드 웹뷰는 웹이 손짓을 직접 받는지 부모 뷰에 알리지 않는다. 그래서 페이지 맨 위에서 알림 띠처럼 웹이 끄는 곳을
   // 아래로 끌면 앱의 당겨서 새로고침 칸이 가로채 웹의 끌기가 끊기고 페이지가 새로고침된다. 문서는 맨 위인데 안쪽 칸이 내려가 있을 때
   // (영상 화면의 넘기는 칸) 앞으로 내리는 손짓도 그렇다.
   // 이런 곳을 누르면 앱에 알려 그동안 새로고침을 끄게 한다. 손가락을 떼거나 웹이 손짓을 놓치면 다시 켠다
@@ -175,7 +175,7 @@ export function appBootScript(fontScale: number): string {
     // 누르는 순간 보낸 신호는 앱에 늦게 닿아, 누르자마자 빠르게 내리는 손짓(영상 넘기기)은 그 전에 새로고침이 잡을 수 있다.
     // 그래서 안쪽 칸이 내려가 있는 동안은 누르기 전부터 꺼 둔다. 그 칸이 맨 위로 돌아오거나 문서에서 빠지면 푼다
     var scrolledArea = null;
-    // 손잡이를 누르고 있는가
+    // 웹이 끌기를 받는 곳을 누르고 있는가
     var owns = false;
     // 안쪽 칸 때문에 끈 것인가. 그 칸이 스크롤을 시작하면 브라우저가 누름을 놓았다고(pointercancel) 알리는데 손가락은 아직 화면에 있다.
     // 그때 다시 켜면 손짓 중간에 새로고침이 잡힐 수 있어서, 이때는 손가락을 다 뗄 때(touchend·touchcancel)까지 꺼 둔다
@@ -371,7 +371,7 @@ export type WebMessage =
    */
   | { type: "modal"; open: boolean }
   /**
-   * 웹이 세로 끌기를 직접 받는 곳(끌어 옮기는 손잡이 등)이나 내려가 있는 안쪽 스크롤 칸(영상 화면 등)을 눌렀다·뗐다(appBootScript, 안드로이드만) →
+   * 웹이 세로 끌기를 직접 받는 곳(위로 밀어 치우는 알림 띠 등)이나 내려가 있는 안쪽 스크롤 칸(영상 화면 등)을 눌렀다·뗐다(appBootScript, 안드로이드만) →
    * 누르는 동안 당겨서 새로고침을 끈다
    */
   | { type: "drag"; active: boolean }

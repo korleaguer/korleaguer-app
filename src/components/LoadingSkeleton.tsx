@@ -350,7 +350,7 @@ function ReportRow({ c, first, h, lines, second = false }: { c: Colors; first: b
  * - posting: 'MLB 도전' 묶음(제목 줄, 줄인 카드 한 장: 선수 한 줄과 선 밑 '포스팅 소식' 줄. 웹 #384) 아래에 성적표.
  *   포스팅 협상 마감 60일 뒤까지만 있다(api PostingFinder)
  * - report: 그 뒤 비시즌(포스팅 선수 없음). 성적표('시즌 성적표' 제목 줄, 한 줄 요약, 카드 한 장 안 선수 줄 목록)가 맨 위
- * - season: 시즌 중. '지금 어디서 뛰나' 층(제목, 층 묶음마다 머리 줄과 선수 카드)과 '한국 선수 중 1위' 카드 넷
+ * - season: 시즌 중. '최근 폼' 층(제목, 층 묶음마다 머리 줄과 선수 카드: 사진·이름·작은 선)만 있다
  * 웹 HomeSkeleton(Suspense 뼈대)은 시기를 모르고 posting 모양으로 고정이라, 저장값이 없거나 posting일 때 두 뼈대가 이어 보인다
  */
 function HomeShape({ c, top }: { c: Colors; top: HomeTop }) {
@@ -426,25 +426,29 @@ function ReportBlock({ c, mt }: { c: Colors; mt: number }) {
   );
 }
 
-/** 층 한 묶음의 선수 줄(웹 시즌 중 홈 층: 아이폰 시뮬레이터 실측 줄 높이 70.2, 줄 사이 선 포함). 사진 44, 이름·팀·마지막 경기 두 줄, 오른쪽 며칠째 */
+/** 층 한 묶음의 선수 줄(웹 SeasonFloors의 FloorRow, 줄 높이 64): 사진 44, 이름 칸(웹 4.75em이라 81), 남은 폭을 채우는 최근 폼 작은 선 자리(높이 40) */
 function FloorRow({ c, first }: { c: Colors; first: boolean }) {
   return (
     <View style={[styles.floorRow, ruleAbove(c, first)]}>
       <Bone c={c} w={44} h={44} r={22} />
-      <View style={styles.flex}>
-        <Bone c={c} w={64} h={18} />
-        <Bone c={c} w={190} h={14} mt={8} />
+      <View style={styles.floorName}>
+        <Bone c={c} w={52} h={18} />
       </View>
-      <Bone c={c} w={36} h={14} />
+      <View style={styles.flex}>
+        <Bone c={c} w="100%" h={40} />
+      </View>
     </View>
   );
 }
 
-/** 시즌 중 홈 맨 위: 층 묶음 세 개(선수 줄 2·1·3, 묶음 사이 12)와 '한국 선수 중 1위' 카드 2×2(운영 11-19 시즌 중 장면을 375px에서 잰 값) */
+/**
+ * 시즌 중 홈(웹 SeasonFloors): '최근 폼' 제목 줄 아래 층 묶음 세 개(선수 줄 2·1·3, 묶음 사이 12). 층과 선수 수는 날마다 달라 여섯 명으로 둔다.
+ * 있는 날만 나오는 화제 카드·'오늘 맞대결' 카드는 그리지 않는다. 간격은 웹 클래스 값이다(#122)
+ */
 function SeasonBlock({ c }: { c: Colors }) {
   return (
     <>
-      <SectionHead c={c} w={126} aside={131} />
+      <SectionHead c={c} w={80} aside={131} />
       {[2, 1, 3].map((rows, group) => (
         <View key={group} style={{ marginTop: group === 0 ? 10 : 12 }}>
           <View style={styles.floorHead}>
@@ -456,19 +460,6 @@ function SeasonBlock({ c }: { c: Colors }) {
               <FloorRow key={i} c={c} first={i === 0} />
             ))}
           </View>
-        </View>
-      ))}
-      <SectionHead c={c} w={123} aside={53} mt={28} />
-      {[0, 1].map((row) => (
-        <View key={row} style={[styles.leaderRow, { marginTop: 10 }]}>
-          {[0, 1].map((col) => (
-            <View key={col} style={[styles.card, styles.leaderCard, { backgroundColor: c.surface }]}>
-              <Bone c={c} w={36} h={14} />
-              <Bone c={c} w={70} h={12} mt={6} />
-              <Bone c={c} w={88} h={40} r={8} mt={14} />
-              <Bone c={c} w={100} h={14} mt={12} />
-            </View>
-          ))}
         </View>
       ))}
     </>
@@ -773,13 +764,11 @@ const styles = StyleSheet.create({
   articleRow: { flexDirection: "row", gap: 12, paddingVertical: 12 },
   // '전체 기사 보기'·'더 보기' 줄
   moreRow: { height: 44, alignItems: "center", justifyContent: "center" },
-  // 시즌 중 홈: 층 묶음 머리 줄(20, 선수 카드는 왼쪽 24 들여 아래 6), 선수 카드(줄 사이 선 포함),
-  // '한국 선수 중 1위' 카드(칸 둘, 높이 119.6, 사이 10)
-  floorHead: { height: 20, marginBottom: 6, marginLeft: 24, paddingHorizontal: 2, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  // 시즌 중 홈: 층 묶음 머리 줄(20, 선수 카드는 왼쪽 24 들여 아래 6), 선수 줄(위아래 10, 좌우 14, 칸 사이 12: 사진 44라 줄 높이 64)
+  floorHead: { height: 20, marginBottom: 6, marginLeft: 24, paddingHorizontal: 2, flexDirection: "row", alignItems: "center", gap: 8 },
   floorCard: { marginLeft: 24, overflow: "hidden" },
-  floorRow: { height: 70.2, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12 },
-  leaderRow: { flexDirection: "row", gap: 10 },
-  leaderCard: { flex: 1, height: 119.6, padding: 14 },
+  floorRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 14 },
+  floorName: { width: 81 },
   // 성적표 한 줄 요약('2027 개막 D-…'). 웹 text-caption 줄 높이 16
   summaryLine: { height: 16, marginTop: 8, paddingHorizontal: 4, justifyContent: "center" },
   // 성적표 카드: 한 장 안 줄 목록(웹 card px-4 pb-1: 위 여백은 없고 아래만 4. 375px 선수 여섯 명이면 카드 720, 웹 PageSkeleton HomeSkeleton과 같다)

@@ -782,8 +782,8 @@ const styles = StyleSheet.create({
   leaderCard: { flex: 1, height: 119.6, padding: 14 },
   // 성적표 한 줄 요약('2027 개막 D-…'). 웹 text-caption 줄 높이 16
   summaryLine: { height: 16, marginTop: 8, paddingHorizontal: 4, justifyContent: "center" },
-  // 성적표 카드: 한 장 안 줄 목록(375px에서 성적표 섹션 1,110, 카드 1,040: 웹 PageSkeleton HomeSkeleton과 같다)
-  reportCard: { marginTop: 12, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 4 },
+  // 성적표 카드: 한 장 안 줄 목록(웹 card px-4 pb-1: 위 여백은 없고 아래만 4. 375px 선수 여섯 명이면 카드 720, 웹 PageSkeleton HomeSkeleton과 같다)
+  reportCard: { marginTop: 12, paddingHorizontal: 16, paddingBottom: 4 },
   reportRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingTop: 12 },
   reportSecond: { paddingBottom: 8, paddingLeft: 56 },
   // 옆으로 미는 알약 줄: 몸통 오른쪽 여백까지 넓혀 화면 끝에서 잘리게

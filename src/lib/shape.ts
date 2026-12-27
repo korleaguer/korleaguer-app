@@ -1,6 +1,6 @@
 // 웹 첫 화면의 모양(로딩 뼈대가 따라 그리는 값)과 그 저장. 웹은 앱 웹뷰 안에서 첫 화면을 그리면 모양을 {type:"shape"}로 알리고
 // (korleaguer-web src/components/AppShape.tsx), 앱은 받은 값을 기기에 저장해 다음 실행 때 그 모양으로 뼈대를 그린다(#54).
-// 저장값이 없으면(처음 켠 앱·알리지 않는 옛 웹) 기본값 = 2026-27 비시즌(포스팅 중)에 선수를 고른 화면이다.
+// 저장값이 없으면(처음 켠 앱·알리지 않는 옛 웹) 기본값 = 2026-27 비시즌(포스팅 중) 화면이다.
 import { useSyncExternalStore } from "react";
 import { File, Paths } from "expo-file-system";
 
@@ -15,23 +15,18 @@ export type RecordBlock = (typeof RECORD_BLOCKS)[number];
 export interface SkeletonShape {
   home: HomeTop;
   records: RecordBlock[];
-  /** 내 선수 수. 0이면 /my가 선수 고르기 목록으로 열린다 */
-  my: number;
 }
 
-/** 저장값이 없을 때의 모양(지금까지 그리던 비시즌 화면). 내 선수 카드는 세 장 */
-export const DEFAULT_SHAPE: SkeletonShape = { home: "posting", records: ["passed", "next"], my: 3 };
+/** 저장값이 없을 때의 모양(지금까지 그리던 비시즌 화면) */
+export const DEFAULT_SHAPE: SkeletonShape = { home: "posting", records: ["passed", "next"] };
 
 /** 웹이 한 화면 몫만 보내므로 모든 값이 선택이다 */
 export type ShapePatch = Partial<SkeletonShape>;
 
-/** 내 선수 수 상한(웹 선택 한도보다 넉넉하게). 뼈대는 이 중 몇 장만 그린다 */
-const MAX_MY = 99;
-
 /** 모르는 모양이면 그 값만 버린다. 쓸 값이 하나도 없으면 null */
 export function parseShapePatch(value: unknown): ShapePatch | null {
   if (typeof value !== "object" || value === null) return null;
-  const { home, records, my } = value as { home?: unknown; records?: unknown; my?: unknown };
+  const { home, records } = value as { home?: unknown; records?: unknown };
   const patch: ShapePatch = {};
   if (typeof home === "string" && (HOME_TOPS as readonly string[]).includes(home)) patch.home = home as HomeTop;
   if (
@@ -42,12 +37,11 @@ export function parseShapePatch(value: unknown): ShapePatch | null {
   ) {
     patch.records = records as RecordBlock[];
   }
-  if (typeof my === "number" && Number.isInteger(my) && my >= 0) patch.my = Math.min(my, MAX_MY);
   return Object.keys(patch).length > 0 ? patch : null;
 }
 
 function same(a: SkeletonShape, b: SkeletonShape): boolean {
-  return a.home === b.home && a.my === b.my && a.records.join() === b.records.join();
+  return a.home === b.home && a.records.join() === b.records.join();
 }
 
 // 문서 폴더(시스템이 지우지 않는 곳)의 작은 JSON 파일 하나

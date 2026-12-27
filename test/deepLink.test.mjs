@@ -11,7 +11,7 @@ describe("isAuthPath", () => {
     for (const path of [
       "/auth",
       "/auth/",
-      "/auth/complete?code=x&verifier=y&next=/my",
+      "/auth/complete?code=x&verifier=y&next=/records",
       "/auth/login/kakao",
       "/AUTH/complete",
       "/Auth/Complete",
@@ -47,7 +47,7 @@ describe("isAuthPath", () => {
       "/players/1",
       "/news?player=%EC%9D%B4%EC%A0%95%ED%9B%84",
       "/news?next=/auth/complete",
-      "/my",
+      "/videos",
       "/author",
       "/authx/complete",
       "/players/auth",
@@ -68,7 +68,7 @@ describe("isAuthPath", () => {
 describe("linksToAuthPath", () => {
   it("path 값이 로그인 경로면 막는다", () => {
     for (const url of [
-      "korleaguer://home-sub?path=/auth/complete?code=x&verifier=y&next=/my",
+      "korleaguer://home-sub?path=/auth/complete?code=x&verifier=y&next=/records",
       "korleaguer://home-sub?path=%2Fauth%2Fcomplete%3Fcode%3Dx",
       "korleaguer://players-sub?path=/.//auth/complete",
       "korleaguer://news-sub?path=/%61uth/complete",
@@ -91,7 +91,7 @@ describe("linksToAuthPath", () => {
       "korleaguer://home-sub?path=/news%3Fnext%3D%2Fauth%2Fcomplete",
       "korleaguer://players",
       "korleaguer://",
-      "/home-sub?path=/my",
+      "/home-sub?path=/records",
     ]) {
       assert.equal(linksToAuthPath(url), false, url);
     }
@@ -103,7 +103,7 @@ describe("isLoginPath", () => {
     for (const path of [
       "/auth/login/kakao",
       "/auth/login/google",
-      "/auth/complete?code=x&verifier=y&next=/my",
+      "/auth/complete?code=x&verifier=y&next=/records",
       "/auth",
       "/oauth2/authorization/kakao",
       "/oauth2/authorization/google?app=1",
@@ -120,7 +120,7 @@ describe("isLoginPath", () => {
     for (const path of [
       "/",
       "/players/1",
-      "/my?period=30",
+      "/records?stat=hr",
       "/news?next=/auth/complete",
       "/privacy",
       "/author",

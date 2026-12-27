@@ -221,8 +221,8 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
   // 이 화면 이름을 소리로 알렸나(안드로이드, 아래 ready 메시지). 화면마다 처음 뜰 때 한 번만
   const titleAnnounced = useRef(false);
   // 안드로이드 당겨서 새로고침을 켤 때인가: 웹이 맨 위까지 올라가 있고(atTop), 웹 안 창(경기 상세 등)이 닫혀 있고(modalOpen 아님),
-  // 웹이 세로 끌기를 직접 받는 곳(내 선수 '화면 순서' 손잡이 등)이나 내려가 있는 안쪽 스크롤 칸(영상 화면 등)을 누르고 있지 않다(webDrag 아님).
-  // 페이지 중간이나 창 안에서 위쪽을 보려고, 손잡이를 아래로 끌 때, 앞 영상으로 내릴 때 새로고침으로 새지 않게
+  // 웹이 세로 끌기를 직접 받는 곳(위로 밀어 치우는 알림 띠 등)이나 내려가 있는 안쪽 스크롤 칸(영상 화면 등)을 누르고 있지 않다(webDrag 아님).
+  // 페이지 중간이나 창 안에서 위쪽을 보려고, 웹이 끌기를 받는 곳을 아래로 끌 때, 앞 영상으로 내릴 때 새로고침으로 새지 않게
   const [atTop, setAtTop] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [webDrag, setWebDrag] = useState(false);
@@ -313,7 +313,7 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
     setModalOpen(false);
     if (recreate) {
       setGeneration((n) => n + 1);
-      // 새 웹뷰는 맨 위에서 시작하고 누르고 있는 손잡이도 없다. 지난 웹뷰의 스크롤 위치(맨 위 아님)나
+      // 새 웹뷰는 맨 위에서 시작하고 누르고 있는 끌기 자리도 없다. 지난 웹뷰의 스크롤 위치(맨 위 아님)나
       // 끌기 상태가 남으면 안드로이드 당겨서 새로고침이 꺼진 채 남는다
       setAtTop(true);
       setWebDrag(false);
@@ -550,7 +550,7 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
                 // 글과 틀이 준비되면(appBootScript의 ready) 바로 보여 준다
                 if (message?.type === "ready") {
                   markReady();
-                  // 새 문서에는 누르고 있는 손잡이가 없다(앞 문서에서 손잡이를 누른 채 문서가 바뀌어 '뗐다'를 못 받았어도 꺼진 채 남지 않게)
+                  // 새 문서에는 누르고 있는 끌기 자리가 없다(앞 문서에서 누른 채 문서가 바뀌어 '뗐다'를 못 받았어도 꺼진 채 남지 않게)
                   setWebDrag(false);
                   // 우리 웹이 떴다(오류 화면이 아니다). 이제부터 웹뷰 주소는 고정하고, 새 주소는 navigate로 알린다
                   setLoadedPath((loaded) => loaded ?? wantedPath);
@@ -588,7 +588,7 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
                 failed.current = false;
               }}
               // 못 불러왔다(오류 안내가 뜬다). onLoadEnd보다 먼저 온다.
-              // 오류 화면에는 열린 창도 누르고 있는 손잡이도 없으므로 닫힘·뗌으로 둔다. 오류 안내는 맨 위에서 시작하니 '맨 위'로도
+              // 오류 화면에는 열린 창도 누르고 있는 끌기 자리도 없으므로 닫힘·뗌으로 둔다. 오류 안내는 맨 위에서 시작하니 '맨 위'로도
               // 되돌린다(페이지 중간에서 실패하면 그 뒤 스크롤 신호가 없어 오류 안내에서 당겨도 다시 불러오지 않을 수 있다)
               onError={() => {
                 failed.current = true;

@@ -27,7 +27,7 @@ export function appLoginUrl(url: string): string | null {
 }
 
 /** 서버가 돌려준 앱 주소에서 코드를 꺼낸다. 실패·취소(?error=…)거나 모양이 다르면 null */
-export function codeOf(returnUrl: string): string | null {
+function codeOf(returnUrl: string): string | null {
   if (!returnUrl.startsWith(AUTH_RETURN + "?")) return null;
   const code = new URLSearchParams(returnUrl.slice(AUTH_RETURN.length + 1)).get("code");
   // 서버 코드는 base64url 43자(32바이트)다. 다른 글자가 섞였으면 받지 않는다(웹 주소에 그대로 넣는다)
@@ -39,7 +39,7 @@ export function codeOf(returnUrl: string): string | null {
  * next가 로그인 도중에 지나는 경로(/auth/…, /oauth2/…)면 홈으로 보낸다. 그대로 두면 /auth/complete가 그 경로로 보내
  * 로그인이 처음부터 다시 시작되고 시스템 로그인 창이 또 뜬다(korleaguer-app#86)
  */
-export function completeUrl(code: string, verifier: string, next: string): string {
+function completeUrl(code: string, verifier: string, next: string): string {
   const back = isSitePath(next) && !isLoginPath(next) ? next : "/";
   return webUrl("/auth/complete") + "?" + new URLSearchParams({ code, verifier, next: back }).toString();
 }
@@ -48,12 +48,12 @@ export function completeUrl(code: string, verifier: string, next: string): strin
 const URL_SAFE = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
 /** PKCE verifier: 무작위 43자(43 × 6 = 258비트). RFC 7636이 허용하는 글자만 쓴다 */
-export function newVerifier(): string {
+function newVerifier(): string {
   return Array.from(Crypto.getRandomBytes(43), (byte) => URL_SAFE[byte % 64]).join("");
 }
 
 /** PKCE S256 challenge: verifier의 SHA-256을 채움 없는 base64url로 쓴 43자 */
-export async function challengeOf(verifier: string): Promise<string> {
+async function challengeOf(verifier: string): Promise<string> {
   const base64 = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, verifier, {
     encoding: Crypto.CryptoEncoding.BASE64,
   });

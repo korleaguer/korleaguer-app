@@ -2,7 +2,7 @@
 // node로 바로 테스트하려고(test/stackAnimation.test.mjs) 다른 파일을 가져오지 않는다.
 
 /** 앱이 쓰는 react-native-screens 쌓기 움직임 이름. undefined = 라이브러리 기본(아이폰 시스템 밀기) */
-export type StackAnimationName = "ios_from_right" | "none" | undefined;
+type StackAnimationName = "ios_from_right" | "none" | undefined;
 
 /**
  * 안드로이드는 오른쪽에서 밀려 들어오는 200ms(ios_from_right), 기기의 '애니메이션 삭제'가 켜져 있으면 움직이지 않음(none).

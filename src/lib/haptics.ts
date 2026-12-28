@@ -4,7 +4,7 @@
 import * as Haptics from "expo-haptics";
 
 /** 진동 종류. 웹과의 약속이라 이름을 바꾸면 웹(korleaguer-web src/lib/app.ts)도 함께 바꾼다 */
-export const HAPTIC_STYLES = ["tap", "select", "success", "error"] as const;
+const HAPTIC_STYLES = ["tap", "select", "success", "error"] as const;
 export type HapticStyle = (typeof HAPTIC_STYLES)[number];
 
 export function isHapticStyle(value: unknown): value is HapticStyle {

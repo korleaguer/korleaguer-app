@@ -5,11 +5,11 @@ import { useSyncExternalStore } from "react";
 import { File, Paths } from "expo-file-system";
 
 /** 홈 맨 위 묶음: MLB 도전 카드(포스팅 중) / 비시즌 성적표(포스팅 선수 없음) / 시즌 중 층 */
-export const HOME_TOPS = ["posting", "report", "season"] as const;
+const HOME_TOPS = ["posting", "report", "season"] as const;
 export type HomeTop = (typeof HOME_TOPS)[number];
 
 /** 기록 탭 묶음: 올해 넘은 기록 / 다음에 넘을 기록. 순서가 화면 순서이고, 웹이 그리지 않은 묶음은 없다 */
-export const RECORD_BLOCKS = ["passed", "next"] as const;
+const RECORD_BLOCKS = ["passed", "next"] as const;
 export type RecordBlock = (typeof RECORD_BLOCKS)[number];
 
 export interface SkeletonShape {
@@ -18,7 +18,7 @@ export interface SkeletonShape {
 }
 
 /** 저장값이 없을 때의 모양(지금까지 그리던 비시즌 화면) */
-export const DEFAULT_SHAPE: SkeletonShape = { home: "posting", records: ["passed", "next"] };
+const DEFAULT_SHAPE: SkeletonShape = { home: "posting", records: ["passed", "next"] };
 
 /** 웹이 한 화면 몫만 보내므로 모든 값이 선택이다 */
 export type ShapePatch = Partial<SkeletonShape>;

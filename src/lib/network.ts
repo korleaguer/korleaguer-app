@@ -6,7 +6,7 @@ import { NetworkStateType, useNetworkState } from "expo-network";
 import type { AppNetwork } from "@/lib/site";
 
 /** expo-network 회선 종류 → 웹에 알리는 값. 아직 모르면(처음 읽기 전, UNKNOWN) null이라 알리지 않는다 */
-export function appNetworkOf(type: NetworkStateType | undefined): AppNetwork | null {
+function appNetworkOf(type: NetworkStateType | undefined): AppNetwork | null {
   switch (type) {
     case NetworkStateType.WIFI:
     case NetworkStateType.ETHERNET:

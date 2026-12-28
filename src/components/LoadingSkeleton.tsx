@@ -168,7 +168,7 @@ export default function LoadingSkeleton({ kind, colors, done, top, onBack, anima
           </Pressable>
         ) : null}
         <View style={styles.logo}>
-          {/* 웹 머리글의 로고 상자(혜성 공)와 같은 그림. scripts/brand-assets.mjs가 만든다. 웹 size-[1.625rem] */}
+          {/* 웹 머리글의 로고 상자(마름모 세 개)와 같은 그림. scripts/brand-assets.mjs가 만든다. 웹 size-[1.625rem] */}
           <Image source={LOGO_MARK} style={{ width: 26 * s, height: 26 * s }} accessibilityIgnoresInvertColors />
           {/* 웹 text-heading(17px, 굵기 800) + 자간 -0.03em. 크기는 위 배율 s로 직접 키운다:
               기기 배율을 한 번 더 곱하지 않게 allowFontScaling을 끈다(그래도 기기 글자 크기는 s로 따른다) */}

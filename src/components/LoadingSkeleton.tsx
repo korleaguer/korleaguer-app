@@ -36,7 +36,7 @@ import type { Colors } from "@/lib/theme";
 const LOGO_MARK = require("../../assets/images/logo-mark.png");
 
 /** 뼈대 모양: 홈, 뉴스 탭, 영상 탭, 기록 탭, 선수 화면(선수 탭 포함), 기사 화면, 그 밖(선수 카드 목록) */
-export type SkeletonKind = "home" | "news" | "videos" | "records" | "player" | "article" | "list";
+type SkeletonKind = "home" | "news" | "videos" | "records" | "player" | "article" | "list";
 
 /** 웹 경로("/players/1?x=1")로 뼈대 모양을 고른다 */
 export function skeletonKindOf(path: string): SkeletonKind {
@@ -478,7 +478,6 @@ function VideosShape() {
  * 뉴스 탭(웹 /news): 제목, 선수 알약 줄('전체' + 사진 있는 알약), 검색·자주 나온 말 알약 줄, 날짜 이름표와 기사 줄 카드.
  * 두 알약 줄은 웹처럼 화면 오른쪽 끝까지 이어지다 잘린다(옆으로 미는 줄)
  */
-
 function NewsShape({ c }: { c: Colors }) {
   return (
     <>
@@ -741,8 +740,6 @@ const styles = StyleSheet.create({
   // 웹 px-1: 카드 밖 페이지 제목(h1)·설명·알약이 카드 가장자리보다 4 안쪽에서 시작한다
   inset: { paddingHorizontal: 4 },
   clip: { overflow: "hidden" },
-  // 줄 안에서 남는 폭보다 넓으면 줄어드는 칸(React Native는 기본으로 줄어들지 않는다). 안의 막대는 Bone의 maxWidth로 따라 준다
-  shrink: { flexShrink: 1 },
   rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   // 줄(row)이면 아래 선에, 칸(column)이면 오른쪽에 맞춘다
   alignEnd: { alignItems: "flex-end" },

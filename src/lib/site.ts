@@ -10,7 +10,7 @@ import { parseShapePatch, type ShapePatch } from "@/lib/shape";
  * 예: EXPO_PUBLIC_WEB_URL=http://localhost:3000 npx expo start (iOS 시뮬레이터는 Mac의 localhost에 닿는다)
  * EXPO_PUBLIC_ 값은 번들을 만들 때 코드에 박히므로, 바꾸면 개발 서버를 다시 켠다.
  */
-export const WEB_URL = (process.env.EXPO_PUBLIC_WEB_URL || "https://pigeon.ddns.net").replace(/\/+$/, "");
+const WEB_URL = (process.env.EXPO_PUBLIC_WEB_URL || "https://pigeon.ddns.net").replace(/\/+$/, "");
 
 /** "https://a.b:8080/x?y" → "https://a.b:8080" (소문자). http·https가 아니면 null */
 function originOf(url: string): string | null {
@@ -66,7 +66,7 @@ const APP_FEATURES: readonly string[] = [
 
 /**
  * 웹뷰가 보내는 User-Agent 끝에 붙는 이름. 웹 서버 기록에서 앱 접속과 앱 기능을 구분할 때 쓴다.
- * 예: "... Mobile/15E148 KORLeaguerApp/0.2.0 (ios; stack; haptic; share; news-tab; three-tabs; videos-tab; share-image)"
+ * 예: "... Mobile/15E148 KORLeaguerApp/0.2.0 (ios; stack; haptic; share; news-tab; three-tabs; videos-tab; login; share-image)"
  */
 export const APP_USER_AGENT = `KORLeaguerApp/${appVersion} (${[Platform.OS, ...APP_FEATURES].join("; ")})`;
 
@@ -340,7 +340,7 @@ export function networkScript(network: AppNetwork): string {
   return `if (window.KORLeaguerApp) { window.KORLeaguerApp.network = ${JSON.stringify(network)}; window.dispatchEvent(new Event(${JSON.stringify(NETWORK_EVENT)})); } true;`;
 }
 
-export type AppEvent =
+type AppEvent =
   /** 다른 탭이나 다른 앱에 갔다가 이 탭으로 돌아왔다 → 웹이 최신 데이터로 다시 그린다 */
   | { type: "focus" }
   /** 지금 보고 있는 탭을 한 번 더 눌렀다 → 탭 첫 화면으로, 이미 첫 화면이면 맨 위로 */
@@ -349,7 +349,7 @@ export type AppEvent =
   | { type: "navigate"; path: string };
 
 /** 웹뷰 안 스크립트가 앱으로 보내는 메시지(window.ReactNativeWebView.postMessage, JSON 문자열) */
-export type WebMessage =
+type WebMessage =
   /** 첫 화면의 글과 틀이 준비됐다(appBootScript). title은 화면 이름(문서 제목에서 사이트 이름을 뺀 것, 없으면 undefined) */
   | { type: "ready"; title?: string }
   /** 같은 사이트의 다른 화면 링크를 눌렀다(appBootScript) → 새 화면으로 쌓는다 */

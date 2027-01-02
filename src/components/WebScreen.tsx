@@ -14,6 +14,7 @@ import {
   ScrollView,
   Share,
   StyleSheet,
+  useColorScheme,
   View,
   useWindowDimensions,
   type HostInstance,
@@ -24,6 +25,7 @@ import type { ShouldStartLoadRequest } from "react-native-webview/lib/WebViewTyp
 
 import LoadingSkeleton, { skeletonKindOf } from "@/components/LoadingSkeleton";
 import OfflineNotice from "@/components/OfflineNotice";
+import StatusBarFill from "@/components/StatusBarFill";
 import { focusLater } from "@/lib/a11y";
 import { isLoginPath } from "@/lib/deepLink";
 import { haptic } from "@/lib/haptics";
@@ -50,6 +52,7 @@ import { hideSplash } from "@/lib/splash";
 import { screensToDrop } from "@/lib/stackLimit";
 import { TABS, tabOfRoot, type TabId } from "@/lib/tabs";
 import { useColors, type Colors } from "@/lib/theme";
+import { toggleTheme } from "@/lib/themeChoice";
 
 /**
  * react-native-webview 14의 타입 선언은 WebView<P = undefined>라서, TypeScript 6에서는 P를 비워 두면
@@ -181,6 +184,7 @@ const CLOSE_GUARD_MS = 1000;
 
 export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPathKey }: Props) {
   const colors = useColors();
+  const darkScheme = useColorScheme() === "dark";
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const webview = useRef<AppWebView>(null);
@@ -499,7 +503,7 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
     // 흰색 대신 이 색이 보인다(어두운 모드에서 밀어 돌아갈 때 아래 화면이 잠깐 하얗게 비치던 것).
     <View style={[styles.fill, { paddingTop: insets.top, backgroundColor: dark ? "#000" : colors.background }]}>
       {/* 위쪽 상태 막대(시계·배터리) 자리는 웹 머리글과 같은 색으로 칠해 이어 보이게 한다. 영상 화면이면 웹 바탕과 같은 검정 */}
-      <View style={[styles.statusBar, { height: insets.top, backgroundColor: dark ? "#000" : colors.surface }]} />
+      <StatusBarFill color={dark ? "#000" : colors.surface} height={insets.top} />
       {/* 어두운 화면이 보이는 동안만 시계·배터리를 밝게 한다. 떠나면 사라져 _layout의 StatusBar(테마를 따름)로 돌아간다.
           나중에 그린 StatusBar가 이긴다. 명령(setStyle)으로 바꾸면 _layout의 StatusBar가 다시 그려질 때 덮였다 */}
       {dark && focused && <StatusBar style="light" />}
@@ -571,6 +575,7 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
                 }
                 else if (message?.type === "open") openScreen(message.path);
                 else if (message?.type === "back") closeScreen();
+                else if (message?.type === "toggle-theme") toggleTheme();
                 else if (message?.type === "haptic") haptic(message.style);
                 else if (message?.type === "share") shareLink(message.url);
                 else if (message?.type === "share-image") void shareImage(message.imageUrl, message.url);
@@ -624,6 +629,10 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
               // 안드로이드: 웹뷰는 기본으로 기기 글꼴 배율을 글자에 한 번 더 곱한다(textZoom). 배율은 웹의 --app-font-scale 하나로만
               // 주므로 100으로 묶는다. 안 묶으면 글꼴 200%에서 글자는 4배·여백은 2배가 돼 칸을 넘쳤다(리뷰 지적, #46)
               textZoom={100}
+              // 안드로이드: 이미 떠 있는 웹뷰는 앱 창이 밝게·어둡게 바뀌어도 prefers-color-scheme을 다시 읽지 않아서, 아래 탭만 바뀌고
+              // 웹은 그대로였다(에뮬레이터 확인, #126). 웹뷰 설정이 하나라도 바뀌면 그때 창 밝기를 다시 읽으므로, 가장 작은 글자 크기를
+              // 기본값 8과 7 사이에서 함께 바꾼다. 웹에는 8px보다 작은 글자가 없어 보이는 것은 같다
+              minimumFontSize={Platform.OS === "android" ? (darkScheme ? 7 : 8) : undefined}
               // 안드로이드: 두 손가락 확대는 켜 두고(setBuiltInZoomControls 기본값, #46) 화면의 +/- 확대 버튼은 기본값대로 숨긴다.
               // 웹 화면 프로세스가 죽으면 웹뷰를 새로 만든다(그대로 두면 앱이 꺼진다)
               onRenderProcessGone={() => reloadCovered(true)}
@@ -711,6 +720,5 @@ function AndroidPullToRefresh({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  statusBar: { position: "absolute", top: 0, left: 0, right: 0 },
   transparent: { backgroundColor: "transparent" },
 });

@@ -52,6 +52,8 @@ const appVersion = Constants.expoConfig?.version ?? "0";
  *   그림을 보내려면 새 패키지(파일 저장·공유)가 필요하다(사용자 결정 2026-11-21, 새 패키지 없이 아이폰만).
  * - "login": 웹의 로그인 시작 주소를 가로채 시스템 로그인 창으로 연다(#77·#79, src/lib/login.ts). 웹은 이 값이 있어야 머리글
  *   사람 원(로그인·계정)을 보인다(korleaguer-web#504). 구글은 웹뷰 안 로그인을 막아서, 이 값이 없는 앱에서는 원을 숨긴다.
+ * - "theme": 웹이 보낸 {type:"toggle-theme"}으로 앱 전체의 밝은·어두운 화면을 바꾼다(#126, src/lib/themeChoice.ts).
+ *   웹은 이 값이 있어야 머리글의 바꾸기 단추를 보인다(korleaguer-web ThemeButton). 이 값이 없는 앱은 아래 탭이 기기 설정만 따른다.
  */
 const APP_FEATURES: readonly string[] = [
   "stack",
@@ -61,12 +63,13 @@ const APP_FEATURES: readonly string[] = [
   "three-tabs",
   "videos-tab",
   "login",
+  "theme",
   ...(Platform.OS === "ios" ? ["share-image"] : []),
 ];
 
 /**
  * 웹뷰가 보내는 User-Agent 끝에 붙는 이름. 웹 서버 기록에서 앱 접속과 앱 기능을 구분할 때 쓴다.
- * 예: "... Mobile/15E148 KORLeaguerApp/0.2.0 (ios; stack; haptic; share; news-tab; three-tabs; videos-tab; login; share-image)"
+ * 예: "... Mobile/15E148 KORLeaguerApp/0.2.0 (ios; stack; haptic; share; news-tab; three-tabs; videos-tab; login; theme; share-image)"
  */
 export const APP_USER_AGENT = `KORLeaguerApp/${appVersion} (${[Platform.OS, ...APP_FEATURES].join("; ")})`;
 
@@ -356,6 +359,8 @@ type WebMessage =
   | { type: "open"; path: string }
   /** 웹의 '뒤로' 버튼(korleaguer-web AppBackButton)을 눌렀다 → 이 화면을 닫는다 */
   | { type: "back" }
+  /** 웹 머리글의 밝은·어두운 화면 바꾸기 단추를 눌렀다 → 앱 전체를 반대쪽으로 바꾼다. features에 "theme"이 있는 앱에만 온다 */
+  | { type: "toggle-theme" }
   /** 손끝 진동을 울려 달라(내 선수 넣기 등, korleaguer-web src/lib/app.ts). features에 "haptic"이 있는 앱에만 온다 */
   | { type: "haptic"; style: HapticStyle }
   /** 이 화면을 공유해 달라(웹 기사·영상·선수의 공유 단추, korleaguer-web shareLink·PlayerShare). url은 우리 사이트 주소만 */
@@ -413,6 +418,7 @@ export function parseWebMessage(data: string): WebMessage | null {
     };
     if (type === "ready") return { type, title: screenTitle(title) };
     if (type === "back") return { type };
+    if (type === "toggle-theme") return { type };
     if (type === "open" && isSitePath(path)) return { type, path };
     if (type === "haptic" && isHapticStyle(style)) return { type, style };
     if (type === "modal" && typeof open === "boolean") return { type, open };

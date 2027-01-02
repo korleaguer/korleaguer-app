@@ -358,7 +358,7 @@ type WebMessage =
   | { type: "back" }
   /** 손끝 진동을 울려 달라(내 선수 넣기 등, korleaguer-web src/lib/app.ts). features에 "haptic"이 있는 앱에만 온다 */
   | { type: "haptic"; style: HapticStyle }
-  /** 이 화면을 공유해 달라(웹 머리글의 공유 버튼, korleaguer-web ShareButton). url은 우리 사이트 주소만 */
+  /** 이 화면을 공유해 달라(웹 기사·영상·선수의 공유 단추, korleaguer-web shareLink·PlayerShare). url은 우리 사이트 주소만 */
   | { type: "share"; url: string; title: string }
   /**
    * 이 그림을 링크와 함께 공유해 달라(선수 공유 창의 '그림 보내기', korleaguer-web PlayerShare). features에 "share-image"가 있는 앱(아이폰)에만 온다.

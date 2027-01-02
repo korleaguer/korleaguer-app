@@ -24,6 +24,7 @@ import type { ShouldStartLoadRequest } from "react-native-webview/lib/WebViewTyp
 
 import LoadingSkeleton, { skeletonKindOf } from "@/components/LoadingSkeleton";
 import OfflineNotice from "@/components/OfflineNotice";
+import StatusBarFill from "@/components/StatusBarFill";
 import { focusLater } from "@/lib/a11y";
 import { isLoginPath } from "@/lib/deepLink";
 import { haptic } from "@/lib/haptics";
@@ -500,7 +501,7 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
     // 흰색 대신 이 색이 보인다(어두운 모드에서 밀어 돌아갈 때 아래 화면이 잠깐 하얗게 비치던 것).
     <View style={[styles.fill, { paddingTop: insets.top, backgroundColor: dark ? "#000" : colors.background }]}>
       {/* 위쪽 상태 막대(시계·배터리) 자리는 웹 머리글과 같은 색으로 칠해 이어 보이게 한다. 영상 화면이면 웹 바탕과 같은 검정 */}
-      <View style={[styles.statusBar, { height: insets.top, backgroundColor: dark ? "#000" : colors.surface }]} />
+      <StatusBarFill color={dark ? "#000" : colors.surface} height={insets.top} />
       {/* 어두운 화면이 보이는 동안만 시계·배터리를 밝게 한다. 떠나면 사라져 _layout의 StatusBar(테마를 따름)로 돌아간다.
           나중에 그린 StatusBar가 이긴다. 명령(setStyle)으로 바꾸면 _layout의 StatusBar가 다시 그려질 때 덮였다 */}
       {dark && focused && <StatusBar style="light" />}
@@ -713,6 +714,5 @@ function AndroidPullToRefresh({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  statusBar: { position: "absolute", top: 0, left: 0, right: 0 },
   transparent: { backgroundColor: "transparent" },
 });

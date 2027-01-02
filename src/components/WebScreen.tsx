@@ -14,6 +14,7 @@ import {
   ScrollView,
   Share,
   StyleSheet,
+  useColorScheme,
   View,
   useWindowDimensions,
   type HostInstance,
@@ -183,6 +184,7 @@ const CLOSE_GUARD_MS = 1000;
 
 export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPathKey }: Props) {
   const colors = useColors();
+  const darkScheme = useColorScheme() === "dark";
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const webview = useRef<AppWebView>(null);
@@ -627,6 +629,10 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
               // 안드로이드: 웹뷰는 기본으로 기기 글꼴 배율을 글자에 한 번 더 곱한다(textZoom). 배율은 웹의 --app-font-scale 하나로만
               // 주므로 100으로 묶는다. 안 묶으면 글꼴 200%에서 글자는 4배·여백은 2배가 돼 칸을 넘쳤다(리뷰 지적, #46)
               textZoom={100}
+              // 안드로이드: 이미 떠 있는 웹뷰는 앱 창이 밝게·어둡게 바뀌어도 prefers-color-scheme을 다시 읽지 않아서, 아래 탭만 바뀌고
+              // 웹은 그대로였다(에뮬레이터 확인, #126). 웹뷰 설정이 하나라도 바뀌면 그때 창 밝기를 다시 읽으므로, 가장 작은 글자 크기를
+              // 기본값 8과 7 사이에서 함께 바꾼다. 웹에는 8px보다 작은 글자가 없어 보이는 것은 같다
+              minimumFontSize={Platform.OS === "android" ? (darkScheme ? 7 : 8) : undefined}
               // 안드로이드: 두 손가락 확대는 켜 두고(setBuiltInZoomControls 기본값, #46) 화면의 +/- 확대 버튼은 기본값대로 숨긴다.
               // 웹 화면 프로세스가 죽으면 웹뷰를 새로 만든다(그대로 두면 앱이 꺼진다)
               onRenderProcessGone={() => reloadCovered(true)}

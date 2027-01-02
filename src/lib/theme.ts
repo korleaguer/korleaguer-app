@@ -37,7 +37,7 @@ const dark: typeof light = {
 
 export type Colors = typeof light;
 
-/** 기기 설정(밝게·어둡게)에 맞는 색 */
+/** 지금 화면(밝게·어둡게)에 맞는 색. 기기 설정을 따르고, 고른 값이 있으면 그쪽이다(themeChoice.ts) */
 export function useColors(): Colors {
   return useColorScheme() === "dark" ? dark : light;
 }

@@ -9,8 +9,10 @@ import { Platform, useColorScheme } from "react-native";
 import { useModalLocked } from "@/lib/modalLock";
 import { keepSplash } from "@/lib/splash";
 import { useColors } from "@/lib/theme";
+import { applySavedTheme } from "@/lib/themeChoice";
 
 keepSplash();
+applySavedTheme();
 
 // 탭 아이콘: 안 고른 탭은 선, 고른 탭은 꽉 찬 모양(MingCute, assets/tab-icons/README.md).
 // iOS·안드로이드가 같은 그림을 쓰고, 색은 탭 막대가 칠한다(그림은 모양만).

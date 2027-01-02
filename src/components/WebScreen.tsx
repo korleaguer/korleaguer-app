@@ -50,6 +50,7 @@ import { hideSplash } from "@/lib/splash";
 import { screensToDrop } from "@/lib/stackLimit";
 import { TABS, tabOfRoot, type TabId } from "@/lib/tabs";
 import { useColors, type Colors } from "@/lib/theme";
+import { toggleTheme } from "@/lib/themeChoice";
 
 /**
  * react-native-webview 14의 타입 선언은 WebView<P = undefined>라서, TypeScript 6에서는 P를 비워 두면
@@ -571,6 +572,7 @@ export default function WebScreen({ tab, path, isRoot = false, rootPath, rootPat
                 }
                 else if (message?.type === "open") openScreen(message.path);
                 else if (message?.type === "back") closeScreen();
+                else if (message?.type === "toggle-theme") toggleTheme();
                 else if (message?.type === "haptic") haptic(message.style);
                 else if (message?.type === "share") shareLink(message.url);
                 else if (message?.type === "share-image") void shareImage(message.imageUrl, message.url);
